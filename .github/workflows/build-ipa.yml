@@ -67,9 +67,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v3.0.0"
+          TAG="v3.0.1"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="$GITHUB_REF_NAME"; fi
           gh release create "$TAG" capacitor/ScoreInsight-unsigned.ipa \
             --title "成绩洞察手机版 $TAG（基于电脑版 v2.1.0 源码）" \
-            --notes "手机版 v3.0.0：直接复用电脑版 v2.1.0 前端源码，仅界面移动化；IPA 使用原生底部标签栏，iOS 26 自动呈现系统液态玻璃。未签名 IPA，下载后用 AltStore 自签安装，覆盖安装不清除数据。PWA: https://haotische.github.io/score-insight-mobile/" \
+            --notes "手机版 v3.0.1：直接复用电脑版 v2.1.0 前端源码，仅界面移动化；IPA 使用原生底部标签栏，iOS 26 自动呈现系统液态玻璃。未签名 IPA，下载后用 AltStore 自签安装，覆盖安装不清除数据。PWA: https://haotische.github.io/score-insight-mobile/" \
             || gh release upload "$TAG" capacitor/ScoreInsight-unsigned.ipa --clobber

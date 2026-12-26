@@ -10,7 +10,7 @@
   const SUBJECTS = SRC.SUBJECTS, SUBJECT_FULL = SRC.SUBJECT_FULL;
   const MAIN_SUBJECTS = SRC.MAIN_SUBJECTS, FIRST_CHOICE = SRC.FIRST_CHOICE;
   const RESELECT = SRC.RESELECT, COMBO_SUBJECTS = SRC.COMBO_SUBJECTS;
-  const VERSION = "3.0.0"; // 手机版版本（基于电脑版 v2.1.0 源码）
+  const VERSION = "3.0.1"; // 手机版版本（基于电脑版 v2.1.0 源码）
   const DESKTOP_VERSION = "2.1.0";
   const DB_KEY = "score_insight_mobile_db_v3";
 
@@ -1998,7 +1998,7 @@
         index, name: text(exam.name), date: parseDate(exam.date || exam.exam_date),
         grade: text(exam.grade) || null,
         candidates: plan.candidates.map((e) => ({
-          exam_id: e.id, name: e.name, exam_date: e.exam_date, grade: e.grade,
+          id: e.id, exam_id: e.id, name: e.name, exam_date: e.exam_date, grade: e.grade,
           label: `${e.name}（${e.exam_date || "无日期"} · ${e.grade || "年级未填"}）`,
         })),
       });
@@ -4089,6 +4089,7 @@ JSON 结构：{"student":{"name":null,"student_no":null,"class_name":null,"grade
           : JSON.stringify(storedFiles.map((f) => f.stored_path)))
         : (old.stored_path || null),
       raw_json: normalized.raw_json || old.raw_json || null,
+      source: normalized.raw_json && normalized.raw_json !== "{}" ? "ai" : (old.source || "manual"),
       updated_at: nowStr(),
     });
     if (storedFiles.length) {
@@ -4216,7 +4217,7 @@ sections 覆盖全部大题且分值之和等于满分；topics 给 3–8 个知
     });
     const summary = { total: groups.size, file_count: paths.length, ignored,
       imported: 0, skipped: 0, failed: [], ai: aiReady(ensureConfig()),
-      handwriting: { cleaned: 0, failed: 0,
+      handwriting: { cleaned: 0, failed: [],
         notes: payload.erase_handwriting ? ["手机版不能去手写，已保留原卷"] : [],
         unavailable: !!payload.erase_handwriting } };
     let index = 0;
@@ -4325,9 +4326,9 @@ sections 覆盖全部大题且分值之和等于满分；topics 给 3–8 个知
       provider: text(payload.provider) || cfg.ai.provider,
       base_url: base, model, vision_model: text(payload.vision_model),
       api_key: text(payload.api_key),
-      temperature: num(payload.temperature) ?? 0.7,
-      max_tokens: positiveInt(payload.max_tokens, "最大输出") || 8000,
-      timeout: positiveInt(payload.timeout, "超时") || 180,
+      temperature: num(payload.temperature) ?? (num(cfg.ai.temperature) ?? 0.7),
+      max_tokens: positiveInt(payload.max_tokens, "最大输出") || positiveInt(cfg.ai.max_tokens, "最大输出") || 8000,
+      timeout: positiveInt(payload.timeout, "超时") || positiveInt(cfg.ai.timeout, "超时") || 180,
     };
     saveDb();
     return { state: statePayload(), message: "AI 设置已保存" };
