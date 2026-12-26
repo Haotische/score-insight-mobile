@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="成绩洞察">
+<title>成绩洞察</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#f5f5f7;--card:#fff;--text:#1d1d1f;--sub:#86868b;--line:#e8e8ed;--accent:#1d1d1f;--radius:18px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",sans-serif;background:var(--bg);color:var(--text);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{padding:calc(20px + env(safe-area-inset-top)) 20px 8px;display:flex;align-items:center;gap:10px}
+header .logo{width:34px;height:34px;border-radius:9px;background:#1d1d1f;display:grid;place-items:center}
+header h1{font-size:26px;margin:0;letter-spacing:-.02em}
+header .ver{color:var(--sub);font-size:12px;margin-left:auto}
+main{padding:8px 16px;max-width:640px;margin:0 auto}
+.card{background:var(--card);border-radius:var(--radius);padding:18px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.card h2{font-size:16px;margin:0 0 4px}
+.card .hint{color:var(--sub);font-size:12px;margin:0 0 12px}
+canvas{width:100%;display:block}
+.big{font-size:40px;font-weight:700;letter-spacing:-.03em}
+.row{display:flex;gap:12px}.row>*{flex:1}
+.stat .label{color:var(--sub);font-size:12px}
+label{display:block;font-size:13px;color:var(--sub);margin:12px 0 6px}
+input,select{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;font-size:16px;background:#fbfbfd;color:var(--text);appearance:none}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+button{border:0;border-radius:999px;padding:13px 20px;font-size:15px;font-weight:600;cursor:pointer}
+.btn-main{background:var(--accent);color:#fff;width:100%;margin-top:18px}
+.btn-ghost{background:#f0f0f3;color:var(--text)}
+.btn-danger{background:#fff0f0;color:#d70015}
+.exam{padding:14px 0;border-bottom:1px solid var(--line)}
+.exam:last-child{border-bottom:0}
+.exam .top{display:flex;align-items:baseline;gap:8px}
+.exam .name{font-weight:600;font-size:16px}
+.exam .date{color:var(--sub);font-size:12px}
+.exam .total{margin-left:auto;font-size:20px;font-weight:700}
+.exam .scores{color:var(--sub);font-size:13px;margin-top:6px;line-height:1.7}
+.exam .del{margin-top:8px;padding:6px 14px;font-size:13px}
+.tag{font-size:11px;background:#f0f0f3;color:var(--sub);border-radius:6px;padding:2px 7px}
+nav{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.86);backdrop-filter:blur(20px);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:10}
+nav button{flex:1;background:none;color:var(--sub);font-size:12px;padding:10px 0 8px;border-radius:0;font-weight:500}
+nav button.on{color:var(--text);font-weight:700}
+nav .ic{display:block;font-size:20px;margin-bottom:2px}
+.page{display:none}.page.on{display:block}
+#updateBar{display:none;position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));background:#1d1d1f;color:#fff;border-radius:16px;padding:14px 16px;z-index:20;align-items:center;gap:12px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+#updateBar.show{display:flex}
+#updateBar p{margin:0;font-size:14px;flex:1}
+#updateBar button{background:#fff;color:#1d1d1f;padding:8px 16px;font-size:14px}
+.empty{color:var(--sub);text-align:center;padding:28px 0;font-size:14px}
+.legend{display:flex;gap:18px;font-size:12px;color:var(--sub);margin-top:8px}
+.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 L21 21"/></svg></div>
+  <h1>成绩洞察</h1><span class="ver" id="verLabel"></span>
+</header>
+<main>
+  <section class="page on" id="page-home">
+    <div class="card"><div class="stat"><div class="label">最近一次总分（赋分 / 600）</div><div class="big" id="latestTotal">—</div><div class="hint" id="latestMeta"></div></div></div>
+    <div class="card"><h2>总分趋势</h2><p class="hint">按考试日期排列</p><canvas id="totalChart" height="200"></canvas></div>
+    <div class="card"><h2>各科雷达</h2><p class="hint">最近一次 vs 个人历史平均（无中心填充）</p><canvas id="radarChart" height="300"></canvas>
+      <div class="legend"><span><i style="background:#1d1d1f"></i>最近一次</span><span><i style="background:#c7c7cc"></i>历史平均</span></div></div>
+    <div class="card"><h2>单科趋势</h2><p class="hint">选择科目查看历次分数</p>
+      <select id="subjectSel"></select><canvas id="subjectChart" height="200" style="margin-top:14px"></canvas></div>
+  </section>
+
+  <section class="page" id="page-exams">
+    <div class="card"><h2>录入考试</h2><p class="hint">总分自动计算；年排可选，格式如 5/242</p>
+      <label>考试名称</label><input id="fName" placeholder="如：高二上期末">
+      <label>日期</label><input id="fDate" type="date">
+      <div class="grid" id="scoreGrid"></div>
+      <label>年排（可选）</label><input id="fRank" placeholder="如：5/242">
+      <button class="btn-main" id="addBtn">保存考试</button>
+    </div>
+    <div class="card"><h2>考试记录</h2><div id="examList"></div></div>
+  </section>
+
+  <section class="page" id="page-data">
+    <div class="card"><h2>数据备份</h2><p class="hint">数据只存在本机。导出 JSON 备份，更新或换机时导入即可恢复，程序更新不会清数据。</p>
+      <div class="row"><button class="btn-ghost" id="exportBtn">导出数据</button><button class="btn-ghost" id="importBtn">导入数据</button></div>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+    </div>
+    <div class="card"><h2>版本与更新</h2><p class="hint" id="updateInfo"></p>
+      <button class="btn-ghost" id="checkUpdateBtn" style="width:100%">检查更新</button>
+    </div>
+    <div class="card"><h2>危险区</h2><p class="hint">清空本机全部考试数据，不可恢复。建议先导出备份。</p>
+      <button class="btn-danger" id="clearBtn" style="width:100%">清空全部数据</button>
+    </div>
+  </section>
+</main>
+
+<div id="updateBar"><p>有新版本可用，数据不会丢失。</p><button id="updateNowBtn">立即更新</button></div>
+
+<nav>
+  <button data-page="home" class="on"><span class="ic">◎</span>总览</button>
+  <button data-page="exams"><span class="ic">＋</span>考试</button>
+  <button data-page="data"><span class="ic">⇅</span>数据</button>
+</nav>
+
+<script>
+const APP_VERSION = "1.0.0";
+const SUBJECTS = ["语文","数学","英语","物理","化学","生物"];
+const MAX_SCORE = {"语文":150,"数学":150,"英语":150,"物理":100,"化学":100,"生物":100};
+const KEY = "scoreInsight.exams.v1";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+
+function load(){
+  try{ const d = JSON.parse(localStorage.getItem(KEY)); if(Array.isArray(d)) return d; }catch(e){}
+  const seed = [{id:"sample",name:"高二上期中（示例）",date:"2025-11-15",scores:{"语文":78,"数学":84,"英语":63,"物理":100,"化学":91,"生物":100},rank:"5/242",sample:true}];
+  localStorage.setItem(KEY, JSON.stringify(seed)); return seed;
+}
+function save(d){ localStorage.setItem(KEY, JSON.stringify(d)); }
+let exams = load();
+const total = e => SUBJECTS.reduce((s,k)=>s+(+e.scores[k]||0),0);
+const sorted = () => [...exams].sort((a,b)=>a.date.localeCompare(b.date));
+
+function setupCanvas(c){
+  const dpr = window.devicePixelRatio||1, w = c.clientWidth, h = +c.getAttribute("height");
+  c.width = w*dpr; c.height = h*dpr; c.style.height = h+"px";
+  const ctx = c.getContext("2d"); ctx.scale(dpr,dpr); return [ctx,w,h];
+}
+function lineChart(c, labels, values, color){
+  const [ctx,w,h] = setupCanvas(c); ctx.clearRect(0,0,w,h);
+  if(!values.length){ ctx.fillStyle="#86868b"; ctx.font="14px -apple-system"; ctx.textAlign="center"; ctx.fillText("暂无数据",w/2,h/2); return; }
+  const pad={l:36,r:14,t:18,b:30}, iw=w-pad.l-pad.r, ih=h-pad.t-pad.b;
+  let mn=Math.min(...values), mx=Math.max(...values);
+  if(mx-mn<20){ const mid=(mx+mn)/2; mn=mid-10; mx=mid+10; }
+  const X=i=>pad.l+(values.length===1?iw/2:iw*i/(values.length-1));
+  const Y=v=>pad.t+ih*(1-(v-mn)/(mx-mn));
+  ctx.strokeStyle="#e8e8ed"; ctx.fillStyle="#86868b"; ctx.font="11px -apple-system"; ctx.textAlign="right";
+  for(let i=0;i<=3;i++){ const v=mn+(mx-mn)*i/3, y=Y(v);
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(w-pad.r,y); ctx.stroke();
+    ctx.fillText(Math.round(v), pad.l-6, y+4); }
+  ctx.strokeStyle=color; ctx.lineWidth=2.5; ctx.lineJoin="round"; ctx.beginPath();
+  values.forEach((v,i)=> i?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v))); ctx.stroke();
+  ctx.textAlign="center";
+  values.forEach((v,i)=>{
+    ctx.fillStyle="#fff"; ctx.strokeStyle=color; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(X(i),Y(v),4,0,7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle="#1d1d1f"; ctx.font="600 12px -apple-system"; ctx.fillText(v,X(i),Y(v)-10);
+    ctx.fillStyle="#86868b"; ctx.font="10px -apple-system";
+    const lb=labels[i].length>6?labels[i].slice(0,6)+"…":labels[i];
+    ctx.fillText(lb,X(i),h-10);
+  });
+}
+function radar(c, cur, avg){
+  const [ctx,w,h]=setupCanvas(c); ctx.clearRect(0,0,w,h);
+  const cx=w/2, cy=h/2, R=Math.min(w,h)/2-46, n=SUBJECTS.length;
+  const pt=(i,r)=>{ const a=-Math.PI/2+i*2*Math.PI/n; return [cx+r*Math.cos(a), cy+r*Math.sin(a)]; };
+  ctx.strokeStyle="#e8e8ed"; ctx.lineWidth=1;
+  for(let ring=1;ring<=4;ring++){ ctx.beginPath();
+    for(let i=0;i<=n;i++){ const [x,y]=pt(i%n,R*ring/4); i?ctx.lineTo(x,y):ctx.moveTo(x,y); } ctx.stroke(); }
+  for(let i=0;i<n;i++){ const [x,y]=pt(i,R); ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(x,y); ctx.stroke(); }
+  const draw=(vals,color,width)=>{ ctx.strokeStyle=color; ctx.lineWidth=width; ctx.lineJoin="round"; ctx.beginPath();
+    vals.forEach((v,i)=>{ const [x,y]=pt(i,R*Math.min(v,100)/100); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+    ctx.closePath(); ctx.stroke(); };
+  if(avg) draw(avg,"#c7c7cc",2);
+  if(cur) draw(cur,"#1d1d1f",2.5);
+  ctx.textAlign="center";
+  SUBJECTS.forEach((s,i)=>{ const [x,y]=pt(i,R+26);
+    ctx.fillStyle="#1d1d1f"; ctx.font="600 13px -apple-system"; ctx.fillText(s,x,y-2);
+    ctx.fillStyle="#86868b"; ctx.font="11px -apple-system";
+    ctx.fillText((cur?Math.round(cur[i]):"—")+" 分 · 均 "+(avg?Math.round(avg[i]):"—"), x, y+13); });
+}
+
+function render(){
+  const list = sorted(), last = list[list.length-1];
+  $("latestTotal").textContent = last? total(last) : "—";
+  $("latestMeta").textContent = last? `${last.name} · ${last.date}${last.rank?" · 年排 "+last.rank:""}` : "还没有考试记录，去「考试」页录入";
+  lineChart($("totalChart"), list.map(e=>e.name.replace("（示例）","")), list.map(total), "#1d1d1f");
+  const pct = e => SUBJECTS.map(s=> (+e.scores[s]||0) / (MAX_SCORE[s]/100));
+  const avg = list.length? SUBJECTS.map((s,i)=> list.reduce((a,e)=>a+pct(e)[i],0)/list.length) : null;
+  radar($("radarChart"), last?pct(last):null, avg);
+  const sub = $("subjectSel").value || SUBJECTS[0];
+  lineChart($("subjectChart"), list.map(e=>e.name.replace("（示例）","")), list.map(e=>+e.scores[sub]||0), "#1d1d1f");
+  $("examList").innerHTML = list.length? [...list].reverse().map(e=>`
+    <div class="exam"><div class="top"><span class="name">${esc(e.name)}</span>${e.sample?'<span class="tag">示例，可删</span>':""}
+      <span class="date">${e.date}</span><span class="total">${total(e)}</span></div>
+      <div class="scores">${SUBJECTS.map(s=>s+" "+(e.scores[s]??"—")).join(" · ")}${e.rank?" · 年排 "+esc(e.rank):""}</div>
+      <button class="btn-danger del" data-del="${e.id}">删除</button></div>`).join("")
+    : '<div class="empty">暂无记录</div>';
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
+    if(confirm("删除这条考试记录？")){ exams=exams.filter(e=>e.id!==b.dataset.del); save(exams); render(); }});
+}
+
+$("scoreGrid").innerHTML = SUBJECTS.map(s=>`<div><label>${s}</label><input id="f_${s}" type="number" inputmode="decimal" placeholder="0"></div>`).join("");
+$("subjectSel").innerHTML = SUBJECTS.map(s=>`<option>${s}</option>`).join("");
+$("fDate").value = new Date().toISOString().slice(0,10);
+$("subjectSel").onchange = render;
+$("addBtn").onclick = ()=>{
+  const name = $("fName").value.trim(), date = $("fDate").value;
+  if(!name || !date) return alert("请填考试名称和日期");
+  const scores = {}; let any=false;
+  for(const s of SUBJECTS){ const v=$("f_"+s).value; scores[s]= v===""?0:+v; if(v!=="") any=true; }
+  if(!any) return alert("至少填一科分数");
+  exams.push({id:Date.now().toString(36), name, date, scores, rank:$("fRank").value.trim()});
+  save(exams); $("fName").value=""; $("fRank").value="";
+  SUBJECTS.forEach(s=>$("f_"+s).value="");
+  render(); switchPage("home");
+};
+
+$("exportBtn").onclick = ()=>{
+  const blob = new Blob([JSON.stringify({app:"score-insight",version:APP_VERSION,exportedAt:new Date().toISOString(),exams},null,2)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="成绩洞察备份-"+new Date().toISOString().slice(0,10)+".json"; a.click();
+  URL.revokeObjectURL(a.href);
+};
+$("importBtn").onclick = ()=>$("importFile").click();
+$("importFile").onchange = ev=>{
+  const f=ev.target.files[0]; if(!f) return;
+  f.text().then(t=>{
+    try{
+      const d=JSON.parse(t), arr=Array.isArray(d)?d:d.exams;
+      if(!Array.isArray(arr) || !arr.every(e=>e && e.name && e.scores)) throw 0;
+      if(!confirm(`导入 ${arr.length} 条记录，将覆盖当前 ${exams.length} 条。继续？`)) return;
+      exams=arr; save(exams); render(); alert("导入成功");
+    }catch(e){ alert("文件格式不对，导入失败"); }
+    ev.target.value="";
+  });
+};
+$("clearBtn").onclick = ()=>{ if(confirm("确定清空全部数据？")){ exams=[]; save(exams); render(); }};
+
+function switchPage(p){
+  document.querySelectorAll(".page").forEach(s=>s.classList.toggle("on", s.id==="page-"+p));
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.page===p));
+  if(p==="home") render();
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>switchPage(b.dataset.page));
+window.addEventListener("resize", render);
+
+$("verLabel").textContent = "v"+APP_VERSION;
+$("updateInfo").textContent = "当前版本 v"+APP_VERSION+"。PWA 会自动检测新版本；数据存在本机 localStorage，更新程序不清数据。";
+let waitingWorker = null;
+function showUpdate(){ $("updateBar").classList.add("show"); }
+$("updateNowBtn").onclick = ()=>{ if(waitingWorker) waitingWorker.postMessage({type:"SKIP_WAITING"}); };
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").then(reg=>{
+    const track = w=>{ if(!w) return; w.addEventListener("statechange",()=>{
+      if(w.state==="installed" && navigator.serviceWorker.controller){ waitingWorker=w; showUpdate(); } }); };
+    if(reg.waiting){ waitingWorker=reg.waiting; showUpdate(); }
+    reg.addEventListener("updatefound",()=>track(reg.installing));
+    $("checkUpdateBtn").onclick = async ()=>{
+      await reg.update();
+      if(reg.waiting){ waitingWorker=reg.waiting; showUpdate(); }
+      else alert("已是最新版本 v"+APP_VERSION);
+    };
+    document.addEventListener("visibilitychange",()=>{ if(!document.hidden) reg.update().catch(()=>{}); });
+  }).catch(()=>{ $("checkUpdateBtn").onclick=()=>alert("当前环境不支持自动更新（需 HTTPS 或 localhost）"); });
+  let reloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(!reloaded){ reloaded=true; location.reload(); } });
+} else {
+  $("checkUpdateBtn").onclick = ()=>alert("当前浏览器不支持 service worker，刷新页面即可获取最新版");
+}
+/* ---------- IPA/原生版更新检查（PWA 由 service worker 处理） ---------- */
+// 把 PWA 部署地址填到这里后，IPA 启动时会拉 version.json 比对版本，有新版弹窗提示去下载新 IPA。
+// 数据在 localStorage，与程序分离，覆盖安装/自签更新不丢数据；另有导入导出兜底。
+const UPDATE_URL = ""; // 例："https://your-domain.example/score-insight/version.json"
+if (UPDATE_URL && window.Capacitor) {
+  fetch(UPDATE_URL, {cache:"no-store"}).then(r=>r.json()).then(d=>{
+    if (d.version && d.version !== APP_VERSION)
+      alert("成绩洞察有新版本 v"+d.version+"（当前 v"+APP_VERSION+"）。\n"+(d.notes||"")+"\n下载新 IPA 覆盖安装即可，数据不会丢。");
+  }).catch(()=>{});
+}
+render();
+</script>
+</body>
+</html>

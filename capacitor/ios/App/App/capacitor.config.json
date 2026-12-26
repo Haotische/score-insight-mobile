@@ -1,0 +1,9 @@
+{
+	"appId": "com.haotische.scoreinsight",
+	"appName": "成绩洞察",
+	"webDir": "www",
+	"ios": {
+		"contentInset": "always"
+	},
+	"packageClassList": []
+}
