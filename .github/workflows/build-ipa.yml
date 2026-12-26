@@ -1,0 +1,75 @@
+name: Build unsigned IPA
+
+# 推 main 自动云编译未签名 IPA 并发布到 Releases；也可手动 Run 或打 v* tag。
+# 二进制图标以 .b64 文本入库，本 workflow 还原为 PNG 并回提交（[skip ci] 防循环）。
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Materialize PNG icons from base64
+        run: |
+          changed=0
+          for f in $(find . -name "*.png.b64" -not -path "./.git/*"); do
+            out="${f%.b64}"
+            if [ ! -f "$out" ]; then base64 -D -i "$f" -o "$out"; changed=1; fi
+          done
+          echo "changed=$changed" >> "$GITHUB_ENV"
+      - name: Commit materialized icons
+        if: env.changed == '1' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A -- "*.png"
+          git commit -m "Materialize PNG icons [skip ci]" || true
+          git push || true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        working-directory: capacitor
+        run: npm install
+      - name: Sync iOS platform
+        working-directory: capacitor
+        run: |
+          if [ ! -d ios ]; then npx cap add ios; fi
+          npx cap sync ios
+      - name: Build unsigned .app
+        working-directory: capacitor
+        run: |
+          cd ios/App
+          xcodebuild -workspace App.xcworkspace -scheme App \
+            -configuration Release -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build
+      - name: Package IPA
+        working-directory: capacitor
+        run: |
+          APP=$(find ios/App/build -name "App.app" -type d | head -1)
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r ScoreInsight-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScoreInsight-unsigned-ipa
+          path: capacitor/ScoreInsight-unsigned.ipa
+      - name: Publish IPA to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.0"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="$GITHUB_REF_NAME"; fi
+          gh release create "$TAG" capacitor/ScoreInsight-unsigned.ipa \
+            --title "成绩洞察 $TAG" \
+            --notes "未签名 IPA，下载后用 AltStore 自签安装。PWA: https://haotische.github.io/score-insight-mobile/" \
+            || gh release upload "$TAG" capacitor/ScoreInsight-unsigned.ipa --clobber
