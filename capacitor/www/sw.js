@@ -1,6 +1,6 @@
 // 成绩洞察 service worker：版本化缓存 + 更新提示
 // 发新版时改 CACHE 版本号即可，旧缓存自动清理；localStorage 数据不受影响。
-const CACHE = "score-insight-v1.0.0";
+const CACHE = "score-insight-mobile-v2.0.0";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", e => {

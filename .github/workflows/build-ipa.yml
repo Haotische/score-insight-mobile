@@ -67,9 +67,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.0"
+          TAG="v2.0.0"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="$GITHUB_REF_NAME"; fi
           gh release create "$TAG" capacitor/ScoreInsight-unsigned.ipa \
-            --title "成绩洞察 $TAG" \
+            --title "成绩洞察手机版 $TAG" \
             --notes "未签名 IPA，下载后用 AltStore 自签安装。PWA: https://haotische.github.io/score-insight-mobile/" \
             || gh release upload "$TAG" capacitor/ScoreInsight-unsigned.ipa --clobber
