@@ -1,0 +1,196 @@
+/* ScoreInsight 手机版 UI 层（唯一新增样式文件）。
+   电脑版 app.css / apple-style.css 原样复用；这里只把 macOS 侧边栏
+   换成 iOS 26 底部 Liquid Glass 标签栏，并做移动端排版适配。
+   Liquid Glass 按 Apple HIG Materials：玻璃只在导航/控件层，
+   半透明毛玻璃 + 折射高光（liquid-glass.js 的 SVG 位移透镜 +
+   apple-style.css 的 .as-glass 材质），悬浮胶囊，选中态玻璃凸起，
+   内容从玻璃下方滚动穿过（scroll edge）。深浅色都适配。 */
+
+:root {
+  --tabbar-h: 64px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+html, body { height: 100%; }
+#app { height: 100dvh; }
+
+/* ---- 底部液态玻璃导航栏（原 #sidebar 侧边栏改造） ---- */
+#sidebar {
+  position: fixed;
+  left: 12px; right: 12px;
+  bottom: calc(var(--safe-bottom) + 10px);
+  top: auto;
+  width: auto;
+  height: var(--tabbar-h);
+  z-index: 60;
+  border-radius: 999px;
+  padding: 6px;
+  flex-direction: row;
+  align-items: stretch;
+  /* Regular Liquid Glass：blur + saturate + 亮度重整，填充半透明，
+     让内容透过来但文字可读（HIG: regular 变体保证可读性） */
+  --_blur: 36px;
+  --_fill: rgb(248 248 252 / 0.46);
+  --as-glass-saturate: 1.9;
+  --as-glass-rim-hi: rgb(255 255 255 / 0.95);
+  --as-glass-rim-lo: rgb(255 255 255 / 0.28);
+  --as-glass-edge: rgb(0 0 0 / 0.07);
+  --as-glass-bevel: inset 0 1px 1px 0 rgb(255 255 255 / 0.85),
+    inset 0 -8px 14px -10px rgb(0 0 0 / 0.10);
+  --_shadow: 0 14px 36px -12px rgb(0 0 0 / 0.28),
+    0 2px 8px -2px rgb(0 0 0 / 0.12);
+  backdrop-filter: blur(22px) saturate(1.9) brightness(1.05);
+  -webkit-backdrop-filter: blur(22px) saturate(1.9) brightness(1.05);
+  transition: none;
+}
+body[data-theme="dark"] #sidebar {
+  --_fill: rgb(34 35 42 / 0.52);
+  --as-glass-rim-hi: rgb(255 255 255 / 0.42);
+  --as-glass-rim-lo: rgb(255 255 255 / 0.10);
+  --as-glass-edge: rgb(255 255 255 / 0.10);
+  --as-glass-bevel: inset 0 1px 1px 0 rgb(255 255 255 / 0.30),
+    inset 0 -8px 14px -10px rgb(0 0 0 / 0.45);
+  --_shadow: 0 14px 36px -12px rgb(0 0 0 / 0.65),
+    0 2px 8px -2px rgb(0 0 0 / 0.5);
+}
+/* 侧边栏头/脚/分组标签/桌面选中滑块在底部栏里隐藏；
+   学生切换与版本信息在设置页同样可达，功能入口不删 */
+.sidebar-head, .sidebar-foot, .nav-group-label, .selection-anchor {
+  display: none !important;
+}
+#sidebarNav {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+#sidebarNav::-webkit-scrollbar { display: none; }
+.nav-group { display: contents; }
+.nav-item {
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: auto;
+  min-width: 54px;
+  height: auto;
+  padding: 6px 8px 5px;
+  border-radius: 999px;
+  color: var(--secondary);
+  font: 500 10px/13px var(--font-text);
+  -webkit-tap-highlight-color: transparent;
+}
+.nav-item .nav-icon { width: 23px; height: 23px; color: inherit; }
+.nav-item:active { background: rgb(120 120 128 / 0.16); transform: scale(0.96); }
+/* 选中态：玻璃凸起胶囊（HIG tab bar 选中指示器）——
+   更亮的玻璃填充 + 顶部高光边 + 柔和投影，图标转强调色 */
+.nav-item.selected {
+  color: var(--accent-deep);
+  font-weight: 600;
+  background: rgb(255 255 255 / 0.62);
+  box-shadow:
+    inset 0 1px 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 -6px 10px -8px rgb(0 0 0 / 0.14),
+    0 4px 14px -6px rgb(0 0 0 / 0.25),
+    0 0 0 0.5px rgb(0 0 0 / 0.05);
+  backdrop-filter: blur(10px) saturate(1.7);
+  -webkit-backdrop-filter: blur(10px) saturate(1.7);
+}
+body[data-theme="dark"] .nav-item.selected {
+  color: var(--accent);
+  background: rgb(255 255 255 / 0.16);
+  box-shadow:
+    inset 0 1px 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 -6px 10px -8px rgb(0 0 0 / 0.5),
+    0 4px 14px -6px rgb(0 0 0 / 0.6),
+    0 0 0 0.5px rgb(255 255 255 / 0.10);
+}
+.nav-item.selected .nav-icon { color: inherit; }
+
+/* ---- 顶部工具栏：全宽，避开刘海/状态栏 ---- */
+#toolbar {
+  left: 0; right: 0;
+  height: calc(56px + var(--safe-top));
+  padding: calc(var(--safe-top) + 8px) 14px 4px 14px;
+}
+.toolbar-cluster { height: 42px; }
+.capsule { height: 34px; font-size: 13px; }
+
+/* ---- 内容区：全宽滚动，底部留出标签栏空间 ---- */
+#scroll { left: 0 !important; }
+#content {
+  padding: calc(72px + var(--safe-top)) 16px
+    calc(var(--tabbar-h) + var(--safe-bottom) + 36px);
+}
+body.sidebar-collapsed #scroll, body.sidebar-collapsed #toolbar { left: 0; }
+body.sidebar-collapsed #sidebar { width: auto; }
+body.sidebar-collapsed #sidebar .nav-label { display: block; }
+
+/* ---- 移动排版与触控 ---- */
+.card { padding: 16px; border-radius: 16px; }
+.page-head { flex-wrap: wrap; }
+input, select, textarea { font-size: 16px; } /* 防 iOS 聚焦自动放大 */
+button, .btn, .nav-item { touch-action: manipulation; }
+.btn, .capsule, select, input[type="text"], input[type="number"],
+input[type="date"], input[type="search"] { min-height: 40px; }
+.table-wrap { -webkit-overflow-scrolling: touch; }
+.modal-backdrop { padding: 12px; }
+.modal { max-width: calc(100vw - 24px); max-height: calc(100dvh - 48px); padding: 18px; }
+#toast {
+  z-index: 80;
+  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 22px);
+  max-width: calc(100vw - 32px);
+}
+@media (max-width: 640px) {
+  .secondary-grid, .pair-grid { grid-template-columns: 1fr; }
+  .summary-grid { grid-template-columns: 1fr; }
+  .bar-row { grid-template-columns: 52px 1fr 92px; }
+  .swatches { grid-template-columns: repeat(5, 1fr); }
+  h1 { font-size: 24px; }
+}
+/* 减少透明度/增强对比度时玻璃退化为更实（HIG 无障碍） */
+@media (prefers-reduced-transparency: reduce) {
+  #sidebar { --_fill: rgb(248 248 252 / 0.92); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  body[data-theme="dark"] #sidebar { --_fill: rgb(34 35 42 / 0.94); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-item { transition: none; }
+}
+
+/* IPA：原生 UITabBar 提供 iOS 26 系统 Liquid Glass，隐藏网页模拟栏；
+   内容仍从原生玻璃栏下方滚动穿过。PWA 不带 native-tabbar 类，继续用上面的 CSS 液态玻璃。 */
+html.native-tabbar #sidebar { display: none !important; }
+html.native-tabbar #content {
+  padding-bottom: calc(92px + var(--safe-bottom));
+}
+html.native-tabbar #toast {
+  bottom: calc(92px + var(--safe-bottom));
+}
+.update-banner {
+  position: fixed;
+  left: 16px; right: 16px;
+  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 22px);
+  z-index: 90;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  color: var(--text);
+  background: rgb(248 248 252 / 0.72);
+  box-shadow: 0 14px 36px -12px rgb(0 0 0 / 0.28), inset 0 1px 1px rgb(255 255 255 / 0.8);
+  backdrop-filter: blur(22px) saturate(1.9);
+  -webkit-backdrop-filter: blur(22px) saturate(1.9);
+}
+body[data-theme="dark"] .update-banner {
+  background: rgb(34 35 42 / 0.76);
+  box-shadow: 0 14px 36px -12px rgb(0 0 0 / 0.65), inset 0 1px 1px rgb(255 255 255 / 0.25);
+}
+.update-banner button {
+  border: 0; border-radius: 999px; padding: 8px 14px;
+  color: var(--on-accent, #fff); background: var(--accent);
+  font: inherit; font-weight: 600;
+}

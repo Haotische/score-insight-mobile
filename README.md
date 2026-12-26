@@ -1,39 +1,47 @@
-# 成绩洞察 手机版（PWA + IPA）v2.0.0
+# 成绩洞察 手机版 v3.0.0（PWA + IPA）
 
-手机版。基于电脑版（Windows 桌面版）v2.1.0 源码重做，数据口径与电脑版一致。
-电脑版源码在私人仓库 score-insight-source；本仓库是手机版。
+手机版。基于电脑版（Windows 桌面版）v2.1.0 源码，**直接复用电脑版前端，只把 UI 改成手机版**；不是按功能另写一套。
 
-同一套网页代码，两种形态。数据存本机 localStorage，与程序分离：更新程序不清数据；
-旧手机版 v1 数据打开即自动迁移。导入导出 JSON 与电脑版数据表结构对应
-（exams / exam_results / scores / student_goals / score_losses / action_items），可互通。
+电脑版源码在私人仓库 `score-insight-source`；本仓库是手机版。
 
-## 功能（对齐电脑版核心）
-- 考试增删改：名称/日期/年级/学期/类型/备注、年级与班级排名及人数
-- 九科原始分 + 赋分 + 单科年排；选科组合（3+1+2 / 3+3）决定赋分口径：
-  3+1+2 仅再选两科按赋分计入总分，与电脑版 analysis.py 一致
-- 总览：最近总分（赋分优先）、得分率、排名及变化、总分趋势、排名趋势、
-  学科画像雷达（最近 vs 历史平均）、各科变化贡献
-- 分析：单科趋势、平均/最高/最低/波动 σ、各科一览、赋分收益
-- 计划：目标总分/年排与差距、按各科剩余空间分解补分；
-  失分登记（科目/知识点/原因）与最该补的 3 个点；行动计划待做/进行中/已完成
-- 我的：姓名/班级/选科组合/模式、导出导入备份、检查更新
-- 深色模式跟随系统；预置示例：高二上期中总分 516，年排 5/242（可删）
+## 复用与改动
 
-未做（电脑版重功能）：试卷库与试卷文件、AI 报告生成、手写识别、
-Excel 成绩单导入、全年级队列排名补全、PDF 导出、Ctrl+K 全局搜索。
+原样复用电脑版 `desktop/web_app/assets/`：
 
-## PWA（仓库根目录）
-GitHub Pages：https://haotische.github.io/score-insight-mobile/ 手机浏览器打开 → 添加到主屏幕。
-更新机制：service worker 版本化缓存；发新版改 sw.js 的 CACHE 版本号 + version.json，
-用户打开/回到前台时自动检测，底部弹出「有新版本可用」→ 点立即更新。
+- `app.js`：全部页面结构、功能入口与交互
+- `app.css`、`apple-style.css`：原有界面样式与玻璃材质
+- `charts.js`：图表
+- `liquid-glass.js`：液态玻璃折射效果
 
-## IPA（capacitor/）
-Capacitor 工程（含 ios/ 原生工程）。推 main 自动云编译未签名 IPA
-（GitHub Actions macos-15-intel），发布到 Releases，AltStore 自签安装。
-IPA 启动时比对 Pages 的 version.json，有新版弹窗提示下载新 IPA 覆盖安装，数据不丢。
-发新版：改根目录与 capacitor/www 两处代码 → 同步 version.json / APP_VERSION / sw.js CACHE
-→ workflow 里 TAG 改新版本号 → 推送触发云编译。
+手机版新增：
+
+- `assets/mobile.css`：移动端排版、触控尺寸；PWA 中把原侧边栏改成底部悬浮液态玻璃胶囊，选中态玻璃凸起，深浅色适配
+- `assets/bridge.js`：电脑版 Python `web_bridge.py` 的同名本地 JS 接口；数据存本机，表结构与电脑版一致，分析与洞察口径按电脑版源码移植
+- `assets/source-data.js`：由电脑版源码常量生成
+- IPA 原生层 `ScoreInsightRootViewController.swift`：使用系统 `UITabBar` 作为底部导航；iOS 26 上自动呈现苹果系统 Liquid Glass。每个原生 tab 与网页原有页面路由双向联动
+
+## 功能与限制
+
+原有总览、图表、分析、试卷、计划、导入、报告、设置入口全部保留。手动录入、本地表格导入、AI 识别/报告、试卷归档与预览、目标/行动/失分、备份恢复等均在本机完成；AI 功能需在设置中填写自己的接口与 Key。
+
+手机上受限的电脑版能力会保留入口并明确提示：去手写识别、局域网更新服务器、推送/发布电脑版安装包、打开电脑本地文件夹。扫描版 PDF 若无文字层，需要先截图成图片再识别；旧版 `.xls/.doc/.ppt` 需先转成新版 Office、CSV 或图片。
+
+数据保存在本机 `localStorage`，试卷原卷保存在 IndexedDB，与程序文件分离。PWA 更新或 IPA 覆盖安装不会清除数据；旧手机版 v2 数据打开后自动迁移。
+
+## PWA
+
+GitHub Pages：https://haotische.github.io/score-insight-mobile/
+
+用 Safari 打开后选择“添加到主屏幕”。PWA 底部导航为 CSS 模拟液态玻璃；有新版时会提示立即更新。
+
+## IPA
+
+Capacitor iOS 工程位于 `capacitor/`。推送 `main` 后由 GitHub Actions 在 `macos-15-intel` 上云编译未签名 IPA 并发布到 Releases，下载后用 AltStore 自签安装。
+
+IPA 底部导航是原生 `UITabBar`，不是网页模拟：在 iOS 26 上由系统框架自动提供 Liquid Glass。网页内部跳转也会同步原生 tab 选中态。
 
 ## 版本
-- 手机版 v2.0.0（2026-12-26）：基于电脑版 v2.1.0 源码重做，功能对齐核心
-- 手机版 v1.0.0：首版重写（六科录入、总分趋势、雷达、单科趋势、导入导出）
+
+- 手机版 v3.0.0：直接复用电脑版 v2.1.0 前端源码，仅 UI 移动化；IPA 原生液态玻璃标签栏，PWA CSS 液态玻璃
+- 手机版 v2.0.0：按电脑版功能重做（已被 v3 取代）
+- 手机版 v1.0.0：首版

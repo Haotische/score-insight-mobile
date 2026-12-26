@@ -1,424 +1,142 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="成绩洞察">
-<title>成绩洞察 · 手机版</title>
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
-<style>
-:root{--bg:#f5f5f7;--card:#fff;--text:#1d1d1f;--sub:#86868b;--line:#e8e8ed;--radius:18px;--up:#248a3d;--down:#d70015}
-@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#f5f5f7;--sub:#98989f;--line:#2c2c2e}}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC",sans-serif;background:var(--bg);color:var(--text);padding-bottom:calc(80px + env(safe-area-inset-bottom))}
-header{padding:calc(18px + env(safe-area-inset-top)) 20px 4px;display:flex;align-items:center;gap:10px;max-width:640px;margin:0 auto}
-.logo{width:34px;height:34px;border-radius:9px;background:var(--text);color:var(--bg);display:grid;place-items:center;font-size:18px}
-header h1{font-size:25px;margin:0;letter-spacing:-.02em}
-.ver{color:var(--sub);font-size:12px;margin-left:auto;text-align:right}
-main{padding:6px 16px;max-width:640px;margin:0 auto}
-.card{background:var(--card);border-radius:var(--radius);padding:18px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.05)}
-.card h2{font-size:16px;margin:0 0 4px}.hint{color:var(--sub);font-size:12px;margin:2px 0 10px;line-height:1.5}
-canvas{width:100%;display:block}
-.big{font-size:42px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
-.row{display:flex;gap:12px}.row>*{flex:1;min-width:0}
-.label{color:var(--sub);font-size:12px}.statv{font-size:20px;font-weight:600;margin-top:2px}
-.up{color:var(--up)}.down{color:var(--down)}
-label{display:block;font-size:13px;color:var(--sub);margin:12px 0 6px}
-input,select,textarea{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:12px;font-size:16px;background:var(--bg);color:var(--text);font-family:inherit}
-textarea{min-height:64px;resize:vertical}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
-.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 10px}
-button{font-family:inherit;cursor:pointer}
-.btn{width:100%;padding:14px;border:0;border-radius:14px;background:var(--text);color:var(--bg);font-size:16px;font-weight:600;margin-top:16px}
-.btn-ghost{padding:11px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font-size:14px}
-.btn-danger{padding:11px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--down);font-size:14px}
-.item{display:flex;align-items:center;gap:10px;padding:13px 2px;border-bottom:1px solid var(--line)}
-.item:last-child{border-bottom:0}
-.item .grow{flex:1;min-width:0}.item .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.item .s{color:var(--sub);font-size:12px;margin-top:2px;line-height:1.5}
-.item .num{font-size:19px;font-weight:700;text-align:right}
-.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:var(--bg);color:var(--sub);border:1px solid var(--line);margin-left:6px;vertical-align:2px}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
-.chips::-webkit-scrollbar{display:none}
-.chip{flex:none;padding:7px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:14px}
-.chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th{color:var(--sub);font-weight:500;text-align:right;padding:7px 4px;border-bottom:1px solid var(--line)}
-td{text-align:right;padding:7px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
-th:first-child,td:first-child{text-align:left;font-weight:600}
-tr:last-child td{border-bottom:0}
-.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0}
-.bar i{display:block;height:100%;background:var(--text);border-radius:99px}
-nav{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);display:flex;padding:8px 4px calc(8px + env(safe-area-inset-bottom));z-index:20}
-nav button{flex:1;border:0;background:none;color:var(--sub);font-size:11px;padding:2px 0}
-nav button .ic{display:block;font-size:21px;line-height:1.25}
-nav button.on{color:var(--text);font-weight:600}
-section.page{display:none}section.page.on{display:block}
-#updateBar{position:fixed;left:16px;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));background:var(--text);color:var(--bg);border-radius:16px;padding:14px 16px;display:none;align-items:center;gap:12px;z-index:30;box-shadow:0 8px 28px rgba(0,0,0,.25)}
-#updateBar p{flex:1;margin:0;font-size:14px}
-#updateBar button{border:0;border-radius:10px;padding:9px 14px;background:var(--bg);color:var(--text);font-weight:600}
-.empty{color:var(--sub);text-align:center;padding:22px 0;font-size:14px}
-.check{width:26px;height:26px;flex:none;border-radius:50%;border:2px solid var(--line);background:none;color:var(--bg);font-size:14px;line-height:1}
-.check.done{background:var(--text);border-color:var(--text)}
-.done-t{text-decoration:line-through;color:var(--sub)}
-dialog{border:0;border-radius:20px;background:var(--card);color:var(--text);width:calc(100% - 32px);max-width:560px;max-height:88vh;overflow:auto;padding:20px}
-dialog::backdrop{background:rgba(0,0,0,.4)}
-dialog h3{margin:0 0 4px;font-size:18px}
-</style>
-</head>
-<body>
-<header><div class="logo">⌕</div><h1>成绩洞察</h1><div class="ver">手机版<br><span id="verLabel"></span></div></header>
-<main>
-<section class="page on" id="page-home"></section>
-<section class="page" id="page-exams"></section>
-<section class="page" id="page-analysis"></section>
-<section class="page" id="page-plan"></section>
-<section class="page" id="page-me"></section>
-</main>
-<div id="updateBar"><p>有新版本可用，数据不会丢失。</p><button id="updateNowBtn">立即更新</button></div>
-<nav>
-<button data-page="home" class="on"><span class="ic">◎</span>总览</button>
-<button data-page="exams"><span class="ic">▦</span>考试</button>
-<button data-page="analysis"><span class="ic">↗</span>分析</button>
-<button data-page="plan"><span class="ic">✓</span>计划</button>
-<button data-page="me"><span class="ic">○</span>我的</button>
-</nav>
-<dialog id="dlg"></dialog>
-<script>
-"use strict";
-const APP_VERSION="2.0.0", PLATFORM="手机版";
-const UPDATE_URL="https://haotische.github.io/score-insight-mobile/version.json";
-const SUBJECTS=["语文","数学","英语","物理","化学","生物","政治","历史","地理"];
-const FULL={"语文":150,"数学":150,"英语":150,"物理":100,"化学":100,"生物":100,"政治":100,"历史":100,"地理":100};
-const COMBOS=["物化生","物化政","物化地","物生地","物生政","物地政","史化生","史化政","史化地","史生地","史生政","史地政"];
-const COMBO_SUBJECTS={"物化生":["物理","化学","生物"],"物化政":["物理","化学","政治"],"物化地":["物理","化学","地理"],"物生地":["物理","生物","地理"],"物生政":["物理","生物","政治"],"物地政":["物理","地理","政治"],"史化生":["历史","化学","生物"],"史化政":["历史","化学","政治"],"史化地":["历史","化学","地理"],"史生地":["历史","生物","地理"],"史生政":["历史","生物","政治"],"史地政":["历史","地理","政治"]};
-const RESELECT=["化学","生物","政治","地理"];
-const KEY="scoreInsight.v2", OLD_KEY="scoreInsight.exams.v1";
-const $=id=>document.getElementById(id);
-const esc=s=>String(s??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
-const num=v=>{const n=parseFloat(v);return isFinite(n)?n:null};
-const fmt=(v,d=0)=>v==null?"—":(+v).toFixed(d).replace(/\.0+$/,"");
-const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-function seed(){return{student:{name:"",class_name:"",combo:"物化生",exam_mode:"3+1+2"},
- exams:[{id:"sample",name:"高二上期中（示例）",exam_date:"2025-11-15",grade:"高二",term:"上学期",exam_type:"期中",notes:"示例数据，可删除",grade_rank:5,grade_count:242,class_rank:null,class_count:null,sample:true,
- scores:{"语文":{raw:78},"数学":{raw:84},"英语":{raw:63},"物理":{raw:100},"化学":{raw:91},"生物":{raw:100}}}],
- goal:{target_total:null,target_rank:null},losses:[],actions:[],reports:[]};}
-function load(){
- try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.exams))return d;}catch(e){}
- try{const old=JSON.parse(localStorage.getItem(OLD_KEY));
-  if(Array.isArray(old)&&old.length){const d=seed();d.exams=old.map(e=>{const m=String(e.rank||"").match(/(\d+)\s*\/\s*(\d+)/);
-   const scores={};for(const k in e.scores)scores[k]={raw:num(e.scores[k])};
-   return{id:e.id||uid(),name:e.name||"考试",exam_date:e.date||"",grade:"",term:"",exam_type:"",notes:"",grade_rank:m?+m[1]:null,grade_count:m?+m[2]:null,class_rank:null,class_count:null,sample:!!e.sample,scores};});
-   localStorage.setItem(KEY,JSON.stringify(d));return d;}}catch(e){}
- const d=seed();localStorage.setItem(KEY,JSON.stringify(d));return d;}
-let S=load();
-const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
-const sorted=()=>[...S.exams].sort((a,b)=>(a.exam_date||"").localeCompare(b.exam_date||""));
-const scaledSet=()=>{const c=COMBO_SUBJECTS[S.student.combo]||[];return new Set(S.student.exam_mode==="3+3"?c:c.filter(s=>RESELECT.includes(s)));};
-function used(e,sub){const sc=e.scores[sub];if(!sc)return null;
- if(scaledSet().has(sub)&&num(sc.scaled)!=null)return num(sc.scaled);
- return num(sc.raw)??num(sc.scaled);}
-function totals(e){let raw=0,usedT=0,full=0,n=0,hasScaled=false;
- for(const sub of SUBJECTS){const sc=e.scores[sub];if(!sc)continue;const u=used(e,sub);if(u==null)continue;
-  n++;usedT+=u;full+=num(sc.full)??FULL[sub];if(num(sc.raw)!=null)raw+=num(sc.raw);
-  if(scaledSet().has(sub)&&num(sc.scaled)!=null)hasScaled=true;}
- return n?{total:usedT,raw,full,n,rate:full?usedT/full*100:null,hasScaled}:null;}
-const latest=()=>{const a=sorted();return a[a.length-1]||null};
-function subjectStats(sub){const pts=sorted().map(e=>({e,v:used(e,sub),raw:num(e.scores[sub]?.raw),scaled:num(e.scores[sub]?.scaled)})).filter(p=>p.v!=null);
- if(!pts.length)return null;const vs=pts.map(p=>p.v),avg=vs.reduce((a,b)=>a+b,0)/vs.length;
- const sd=Math.sqrt(vs.reduce((a,b)=>a+(b-avg)**2,0)/vs.length);
- return{pts,avg,max:Math.max(...vs),min:Math.min(...vs),sd,last:vs[vs.length-1],rate:pts[pts.length-1].v/(num(pts[pts.length-1].e.scores[sub]?.full)??FULL[sub])*100};}
-function setupCanvas(c){const dpr=devicePixelRatio||1,w=c.clientWidth,h=+c.dataset.h;
- c.width=w*dpr;c.height=h*dpr;c.style.height=h+"px";const ctx=c.getContext("2d");ctx.scale(dpr,dpr);return[ctx,w,h];}
-const ink=()=>getComputedStyle(document.documentElement).getPropertyValue("--text").trim()||"#1d1d1f";
-const subInk=()=>getComputedStyle(document.documentElement).getPropertyValue("--sub").trim()||"#86868b";
-const lineInk=()=>getComputedStyle(document.documentElement).getPropertyValue("--line").trim()||"#e8e8ed";
-function lineChart(c,labels,values,invert){
- const[ctx,w,h]=setupCanvas(c);ctx.clearRect(0,0,w,h);
- const pts=values.map((v,i)=>({v,i})).filter(p=>p.v!=null);
- if(!pts.length){ctx.fillStyle=subInk();ctx.font="14px -apple-system";ctx.textAlign="center";ctx.fillText("暂无数据",w/2,h/2);return;}
- const pad={l:38,r:16,t:20,b:30},iw=w-pad.l-pad.r,ih=h-pad.t-pad.b;
- let mn=Math.min(...pts.map(p=>p.v)),mx=Math.max(...pts.map(p=>p.v));
- if(mx-mn<10){const m=(mx+mn)/2;mn=m-5;mx=m+5;} const rg=mx-mn;mn-=rg*.12;mx+=rg*.12;
- const X=i=>pad.l+(values.length===1?iw/2:iw*i/(values.length-1));
- const Y=v=>invert?pad.t+ih*(v-mn)/(mx-mn):pad.t+ih*(1-(v-mn)/(mx-mn));
- ctx.font="11px -apple-system";ctx.textAlign="right";
- for(let i=0;i<=3;i++){const v=mn+(mx-mn)*i/3,y=Y(v);ctx.strokeStyle=lineInk();ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();ctx.fillStyle=subInk();ctx.fillText(fmt(v),pad.l-6,y+4);}
- ctx.strokeStyle=ink();ctx.lineWidth=2.5;ctx.lineJoin="round";ctx.beginPath();
- pts.forEach((p,j)=>j?ctx.lineTo(X(p.i),Y(p.v)):ctx.moveTo(X(p.i),Y(p.v)));ctx.stroke();
- ctx.textAlign="center";
- pts.forEach(p=>{ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--card");ctx.strokeStyle=ink();ctx.lineWidth=2;
-  ctx.beginPath();ctx.arc(X(p.i),Y(p.v),4,0,7);ctx.fill();ctx.stroke();
-  ctx.fillStyle=ink();ctx.font="600 12px -apple-system";ctx.fillText(fmt(p.v),X(p.i),Y(p.v)+(invert?18:-10));
-  ctx.fillStyle=subInk();ctx.font="10px -apple-system";const lb=labels[p.i]||"";
-  ctx.fillText(lb.length>6?lb.slice(0,6)+"…":lb,X(p.i),h-8);});}
-function radar(c,subs,cur,avg){
- const[ctx,w,h]=setupCanvas(c);ctx.clearRect(0,0,w,h);
- if(subs.length<3){ctx.fillStyle=subInk();ctx.font="14px -apple-system";ctx.textAlign="center";ctx.fillText("至少3科才有雷达图",w/2,h/2);return;}
- const cx=w/2,cy=h/2,R=Math.min(w,h)/2-46,n=subs.length;
- const P=(i,r)=>{const a=-Math.PI/2+2*Math.PI*i/n;return[cx+R*r*Math.cos(a),cy+R*r*Math.sin(a)];};
- ctx.strokeStyle=lineInk();ctx.lineWidth=1;
- for(const r of[.25,.5,.75,1]){ctx.beginPath();subs.forEach((_,i)=>{const[x,y]=P(i,r);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.closePath();ctx.stroke();}
- subs.forEach((_,i)=>{const[x,y]=P(i,1);ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(x,y);ctx.stroke();});
- const poly=(vals,color,width,dash)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash||[]);ctx.beginPath();
-  vals.forEach((v,i)=>{const[x,y]=P(i,Math.max(0,Math.min(1,v)));i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.closePath();ctx.stroke();ctx.setLineDash([]);};
- poly(avg,subInk(),1.5,[5,4]);poly(cur,ink(),2.5);
- ctx.textAlign="center";subs.forEach((s,i)=>{const[x,y]=P(i,1.22);
-  ctx.fillStyle=ink();ctx.font="600 13px -apple-system";ctx.fillText(s,x,y-2);
-  ctx.fillStyle=subInk();ctx.font="11px -apple-system";ctx.fillText(fmt(cur[i]*FULL[s])+" / 均"+fmt(avg[i]*FULL[s]),x,y+13);});}
-let curPage="home",analysisSub="数学";
-function render(){({home:renderHome,exams:renderExams,analysis:renderAnalysis,plan:renderPlan,me:renderMe})[curPage]();}
-function deltaHtml(cur,prev,unit,invertGood){
- if(cur==null||prev==null)return"—";let d=cur-prev;if(invertGood)d=-d;
- const cls=d>0?"up":d<0?"down":"";const arrow=d>0?"↑":d<0?"↓":"→";
- return`<span class="${cls}">${arrow} ${fmt(Math.abs(cur-prev))}${unit||""}</span>`;}
-function renderHome(){
- const ex=sorted(),e=latest(),el=$("page-home");
- if(!e){el.innerHTML=`<div class="card"><div class="empty">还没有考试<br><br><button class="btn-ghost" onclick="go('exams')">去录入</button></div></div>`;return;}
- const t=totals(e),prev=ex.length>1?ex[ex.length-2]:null,pt=prev?totals(prev):null;
- const goal=S.goal.target_total,gap=goal!=null&&t?goal-t.total:null;
- const subs=SUBJECTS.filter(s=>used(e,s)!=null);
- const stats=subs.map(s=>({s,st:subjectStats(s)})).filter(x=>x.st);
- const byRate=[...stats].sort((a,b)=>b.st.rate-a.st.rate);
- let contrib="";
- if(prev){const rows=subs.map(s=>({s,d:(used(e,s)??0)-(used(prev,s)??0)})).filter(r=>used(prev,r.s)!=null).sort((a,b)=>b.d-a.d);
-  contrib=rows.map(r=>`<div class="item"><div class="grow"><div class="t">${r.s}</div></div><div class="num ${r.d>0?"up":r.d<0?"down":""}" style="font-size:16px">${r.d>0?"+":""}${fmt(r.d)}</div></div>`).join("");}
- el.innerHTML=`
- <div class="card"><div class="label">最近考试 · ${esc(e.name)}${e.sample?'<span class="badge">示例</span>':""}</div>
-  <div class="row" style="align-items:flex-end;margin-top:6px"><div><div class="big">${t?fmt(t.total):"—"}</div>
-  <div class="hint" style="margin:4px 0 0">${t?(t.hasScaled?"赋分总分":"总分")+" / "+fmt(t.full)+" · 得分率 "+fmt(t.rate,1)+"%":""}</div></div>
-  <div style="text-align:right"><div class="label">较上次</div><div class="statv">${deltaHtml(t?.total,pt?.total)}</div></div></div>
-  <div class="row" style="margin-top:14px">
-   <div><div class="label">年级排名</div><div class="statv">${e.grade_rank??"—"}${e.grade_count?'<span class="label"> / '+e.grade_count+"</span>":""}</div></div>
-   <div><div class="label">班级排名</div><div class="statv">${e.class_rank??"—"}${e.class_count?'<span class="label"> / '+e.class_count+"</span>":""}</div></div>
-   <div><div class="label">排名变化</div><div class="statv">${deltaHtml(e.grade_rank,prev?.grade_rank,"名",true)}</div></div></div>
-  ${gap!=null?`<div style="margin-top:14px"><div class="label">目标 ${fmt(goal)} 分 · ${gap>0?"还差 "+fmt(gap)+" 分":"已达标 🎉"}</div>
-   <div class="bar"><i style="width:${Math.min(100,t.total/goal*100)}%"></i></div></div>`:""}
- </div>
- <div class="card"><h2>总分趋势</h2><p class="hint">赋分科目按赋分计（与电脑版口径一致）</p><canvas id="cTotal" data-h="190"></canvas></div>
- <div class="card"><h2>年级排名趋势</h2><p class="hint">越靠上名次越好</p><canvas id="cRank" data-h="170"></canvas></div>
- <div class="card"><h2>学科画像</h2><p class="hint">实线最近一次，虚线个人历史平均（按得分率）</p><canvas id="cRadar" data-h="300"></canvas>
-  ${byRate.length?`<p class="hint" style="margin:8px 0 0">最强 ${byRate[0].s}（得分率 ${fmt(byRate[0].st.rate,1)}%）· 最弱 ${byRate[byRate.length-1].s}（${fmt(byRate[byRate.length-1].st.rate,1)}%）</p>`:""}</div>
- ${contrib?`<div class="card"><h2>较上次各科变化</h2><p class="hint">总分变化的来源</p>${contrib}</div>`:""}`;
- lineChart($("cTotal"),ex.map(x=>x.name),ex.map(x=>totals(x)?.total??null));
- lineChart($("cRank"),ex.map(x=>x.name),ex.map(x=>x.grade_rank??null),true);
- radar($("cRadar"),subs,subs.map(s=>used(e,s)/(num(e.scores[s]?.full)??FULL[s])),
-       subs.map(s=>{const st=subjectStats(s);return st?st.avg/FULL[s]:0;}));}
-function examRow(e){const t=totals(e);
- return`<div class="item"><div class="grow"><div class="t">${esc(e.name)}${e.sample?'<span class="badge">示例</span>':""}</div>
- <div class="s">${esc(e.exam_date||"未填日期")}${e.grade?" · "+esc(e.grade):""}${e.exam_type?" · "+esc(e.exam_type):""}${e.grade_rank?" · 年排 "+e.grade_rank+(e.grade_count?"/"+e.grade_count:""):""}</div></div>
- <div><div class="num">${t?fmt(t.total):"—"}</div><div class="s" style="text-align:right">${t?"/ "+fmt(t.full):""}</div></div>
- <button class="btn-ghost" onclick="examForm('${e.id}')">编辑</button></div>`;}
-function renderExams(){
- const ex=[...sorted()].reverse();
- $("page-exams").innerHTML=`<div class="card"><h2>考试记录</h2><p class="hint">共 ${ex.length} 场。点编辑可改分数、赋分、排名。</p>
- ${ex.length?ex.map(examRow).join(""):'<div class="empty">暂无记录</div>'}
- <button class="btn" onclick="examForm()">＋ 录入新考试</button></div>`;}
-function renderAnalysis(){
- const el=$("page-analysis"),st=subjectStats(analysisSub);
- const rows=SUBJECTS.map(s=>({s,st:subjectStats(s)})).filter(x=>x.st);
- const gains=SUBJECTS.filter(s=>scaledSet().has(s)).map(s=>{
-  const pts=sorted().map(e=>e.scores[s]).filter(sc=>sc&&num(sc.raw)!=null&&num(sc.scaled)!=null);
-  return{s,n:pts.length,avg:pts.length?pts.reduce((a,sc)=>a+num(sc.scaled)-num(sc.raw),0)/pts.length:null};}).filter(g=>g.n);
- el.innerHTML=`
- <div class="card"><h2>单科趋势</h2><div class="chips">${SUBJECTS.map(s=>`<button class="chip ${s===analysisSub?"on":""}" onclick="analysisSub='${s}';render()">${s}</button>`).join("")}</div>
- ${st?`<div class="row"><div><div class="label">最近</div><div class="statv">${fmt(st.last)}</div></div>
- <div><div class="label">平均</div><div class="statv">${fmt(st.avg,1)}</div></div>
- <div><div class="label">最高 / 最低</div><div class="statv">${fmt(st.max)} / ${fmt(st.min)}</div></div>
- <div><div class="label">波动 σ</div><div class="statv">${fmt(st.sd,1)}</div></div></div>
- <canvas id="cSub" data-h="190" style="margin-top:10px"></canvas>`:'<div class="empty">这科还没有数据</div>'}</div>
- <div class="card"><h2>各科一览</h2><p class="hint">最近得分率、历史平均与稳定性</p>
- <table><tr><th>科目</th><th>最近</th><th>得分率</th><th>平均</th><th>最高</th><th>σ</th><th>场次</th></tr>
- ${rows.map(({s,st})=>`<tr><td>${s}</td><td>${fmt(st.last)}</td><td>${fmt(st.rate,1)}%</td><td>${fmt(st.avg,1)}</td><td>${fmt(st.max)}</td><td>${fmt(st.sd,1)}</td><td>${st.pts.length}</td></tr>`).join("")||'<tr><td colspan="7" style="text-align:center;color:var(--sub)">暂无数据</td></tr>'}</table></div>
- ${gains.length?`<div class="card"><h2>赋分收益</h2><p class="hint">再选科目赋分平均比原始分高多少</p>
- ${gains.map(g=>`<div class="item"><div class="grow"><div class="t">${g.s}</div><div class="s">${g.n} 场有赋分</div></div>
- <div class="num ${g.avg>0?"up":g.avg<0?"down":""}" style="font-size:16px">${g.avg>0?"+":""}${fmt(g.avg,1)}</div></div>`).join("")}</div>`:""}`;
- if(st)lineChart($("cSub"),st.pts.map(p=>p.e.name),st.pts.map(p=>p.v));}
-function goalSplit(){const e=latest(),t=e?totals(e):null,goal=S.goal.target_total;
- if(!e||!t||goal==null||goal<=t.total)return null;
- const subs=SUBJECTS.filter(s=>used(e,s)!=null);
- const room=subs.map(s=>({s,room:(num(e.scores[s]?.full)??FULL[s])-used(e,s)})).filter(r=>r.room>0);
- const sum=room.reduce((a,r)=>a+r.room,0);if(!sum)return null;
- return room.map(r=>({s:r.s,add:Math.min(r.room,(goal-t.total)*r.room/sum)})).sort((a,b)=>b.add-a.add);}
-function renderPlan(){
- const el=$("page-plan"),e=latest(),t=e?totals(e):null,split=goalSplit();
- const lossBy={};S.losses.forEach(l=>{const k=l.knowledge||"未填知识点";lossBy[k]=(lossBy[k]||0)+(+l.points||0);});
- const topLoss=Object.entries(lossBy).sort((a,b)=>b[1]-a[1]).slice(0,3);
- const examName=id=>S.exams.find(x=>x.id===id)?.name||"";
- el.innerHTML=`
- <div class="card"><h2>目标与差距</h2>
-  <div class="grid2"><div><label>目标总分</label><input id="gTotal" type="number" inputmode="decimal" value="${S.goal.target_total??""}" placeholder="如 560"></div>
-  <div><label>目标年排</label><input id="gRank" type="number" inputmode="numeric" value="${S.goal.target_rank??""}" placeholder="如 3"></div></div>
-  <button class="btn" onclick="saveGoal()">保存目标</button>
-  ${t&&S.goal.target_total!=null?`<p class="hint" style="margin-top:12px">当前 ${fmt(t.total)} 分，${S.goal.target_total>t.total?"还差 "+fmt(S.goal.target_total-t.total)+" 分":"已达标"}${S.goal.target_rank&&e.grade_rank?"；年排 "+e.grade_rank+"，目标 "+S.goal.target_rank:""}</p>`:""}
-  ${split?`<p class="hint">按各科剩余空间分解（建议补分）：</p>${split.map(r=>`<div class="item"><div class="grow"><div class="t">${r.s}</div></div><div class="num" style="font-size:16px">+${fmt(r.add,1)}</div></div>`).join("")}`:""}
- </div>
- <div class="card"><h2>失分登记</h2><p class="hint">登记每场考试丢的分，找出最该补的点</p>
-  ${topLoss.length?`<p class="hint">最该补：${topLoss.map(([k,v])=>esc(k)+"（共丢 "+fmt(v)+" 分）").join("、")}</p>`:""}
-  ${S.losses.length?[...S.losses].reverse().map(l=>`<div class="item"><div class="grow"><div class="t">${esc(l.subject)} · ${esc(l.knowledge||"未填知识点")}</div>
-   <div class="s">${esc(examName(l.exam_id))}${l.reason?" · "+esc(l.reason):""}</div></div>
-   <div class="num down" style="font-size:16px">-${fmt(l.points)}</div>
-   <button class="btn-ghost" onclick="delLoss('${l.id}')">删</button></div>`).join(""):'<div class="empty">暂无登记</div>'}
-  <button class="btn" onclick="lossForm()">＋ 登记失分</button></div>
- <div class="card"><h2>行动计划</h2><p class="hint">待做 / 进行中 / 已完成，点圆圈切换完成</p>
-  ${S.actions.length?[...S.actions].sort((a,b)=>(a.status==="done")-(b.status==="done")).map(a=>`
-   <div class="item"><button class="check ${a.status==="done"?"done":""}" onclick="toggleAction('${a.id}')">${a.status==="done"?"✓":""}</button>
-   <div class="grow"><div class="t ${a.status==="done"?"done-t":""}">${esc(a.title)}</div>
-   <div class="s">${a.subject?esc(a.subject)+" · ":""}${{todo:"待做",doing:"进行中",done:"已完成"}[a.status]||a.status}${a.due_date?" · 截止 "+esc(a.due_date):""}</div></div>
-   <button class="btn-ghost" onclick="cycleAction('${a.id}')">状态</button>
-   <button class="btn-ghost" onclick="delAction('${a.id}')">删</button></div>`).join(""):'<div class="empty">暂无行动项</div>'}
-  <button class="btn" onclick="actionForm()">＋ 添加行动项</button></div>`;}
-function renderMe(){
- const st=S.student;
- $("page-me").innerHTML=`
- <div class="card"><h2>我的资料</h2><p class="hint">选科组合决定哪些科目按赋分计入总分（3+1+2 仅再选两科赋分，与电脑版一致）</p>
-  <div class="grid2"><div><label>姓名</label><input id="pName" value="${esc(st.name)}"></div>
-  <div><label>班级</label><input id="pClass" value="${esc(st.class_name)}" placeholder="如 高二二班"></div></div>
-  <div class="grid2"><div><label>选科组合</label><select id="pCombo">${COMBOS.map(c=>`<option ${c===st.combo?"selected":""}>${c}</option>`).join("")}</select></div>
-  <div><label>模式</label><select id="pMode"><option ${st.exam_mode==="3+1+2"?"selected":""}>3+1+2</option><option ${st.exam_mode==="3+3"?"selected":""}>3+3</option></select></div></div>
-  <button class="btn" onclick="saveProfile()">保存资料</button></div>
- <div class="card"><h2>数据</h2><p class="hint">导出 JSON 与电脑版数据表结构对应（exams / scores / action_items / student_goals / score_losses），可互通导入。数据只存本机，更新程序不清数据。</p>
-  <div class="row"><button class="btn-ghost" onclick="exportData()">导出备份</button>
-  <button class="btn-ghost" onclick="$('importFile').click()">导入备份</button></div>
-  <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importData(this)"></div>
- <div class="card"><h2>版本与更新</h2><p class="hint" id="updateInfo">成绩洞察${PLATFORM} v${APP_VERSION}（基于电脑版 v2.1.0 源码）。PWA 自动检测新版本；IPA 有新版会提示下载覆盖安装。</p>
-  <button class="btn-ghost" style="width:100%" onclick="checkUpdate(true)">检查更新</button></div>
- <div class="card"><h2>危险区</h2><p class="hint">清空本机全部数据，不可恢复。建议先导出备份。</p>
-  <button class="btn-danger" style="width:100%" onclick="clearAll()">清空全部数据</button></div>`;}
-function go(p){curPage=p;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.page===p));
- document.querySelectorAll("section.page").forEach(s=>s.classList.toggle("on",s.id==="page-"+p));render();scrollTo(0,0);}
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.page));
-const dlg=$("dlg");
-function openDlg(html){dlg.innerHTML=html;dlg.showModal();}
-function examForm(id){
- const e=id?S.exams.find(x=>x.id===id):null,ss=scaledSet();
- const v=(k,d="")=>e?(e[k]??d):d;
- openDlg(`<h3>${e?"编辑考试":"录入考试"}</h3><p class="hint">赋分只填再选科目；不填赋分则按原始分计。</p>
- <label>考试名称</label><input id="fName" value="${esc(v("name"))}" placeholder="如 高二上期末">
- <div class="grid2"><div><label>日期</label><input id="fDate" type="date" value="${esc(v("exam_date"))}"></div>
- <div><label>类型</label><input id="fType" value="${esc(v("exam_type"))}" placeholder="期中/期末/月考"></div></div>
- <div class="grid2"><div><label>年级</label><input id="fGrade" value="${esc(v("grade"))}" placeholder="高二"></div>
- <div><label>学期</label><input id="fTerm" value="${esc(v("term"))}" placeholder="上学期"></div></div>
- <div class="grid2"><div><label>年级排名</label><input id="fGRank" type="number" inputmode="numeric" value="${v("grade_rank")??""}"></div>
- <div><label>年级人数</label><input id="fGCount" type="number" inputmode="numeric" value="${v("grade_count")??""}"></div></div>
- <div class="grid2"><div><label>班级排名</label><input id="fCRank" type="number" inputmode="numeric" value="${v("class_rank")??""}"></div>
- <div><label>班级人数</label><input id="fCCount" type="number" inputmode="numeric" value="${v("class_count")??""}"></div></div>
- ${SUBJECTS.map(s=>{const sc=e?.scores[s]||{};return`<div class="grid3">
-  <div><label>${s}原始分 /${FULL[s]}</label><input id="raw_${s}" type="number" inputmode="decimal" value="${sc.raw??""}"></div>
-  <div><label>${s}赋分${ss.has(s)?"":"（非再选可空）"}</label><input id="scaled_${s}" type="number" inputmode="decimal" value="${sc.scaled??""}"></div>
-  <div><label>${s}年排</label><input id="rank_${s}" type="number" inputmode="numeric" value="${sc.grade_rank??""}"></div></div>`;}).join("")}
- <label>备注</label><textarea id="fNotes">${esc(v("notes"))}</textarea>
- <button class="btn" onclick="saveExam('${id||""}')">保存</button>
- ${e?`<button class="btn-danger" style="width:100%;margin-top:10px" onclick="delExam('${e.id}')">删除这场考试</button>`:""}
- <button class="btn-ghost" style="width:100%;margin-top:10px" onclick="dlg.close()">取消</button>`);}
-function saveExam(id){
- const name=$("fName").value.trim();if(!name){alert("填一下考试名称");return;}
- const scores={};
- for(const s of SUBJECTS){const raw=num($("raw_"+s).value),scaled=num($("scaled_"+s).value),rank=num($("rank_"+s).value);
-  if(raw!=null||scaled!=null)scores[s]={raw,scaled,full:FULL[s],grade_rank:rank};}
- const data={name,exam_date:$("fDate").value,exam_type:$("fType").value.trim(),grade:$("fGrade").value.trim(),
-  term:$("fTerm").value.trim(),notes:$("fNotes").value.trim(),
-  grade_rank:num($("fGRank").value),grade_count:num($("fGCount").value),
-  class_rank:num($("fCRank").value),class_count:num($("fCCount").value),scores};
- if(id){Object.assign(S.exams.find(x=>x.id===id),data);delete S.exams.find(x=>x.id===id).sample;}
- else S.exams.push({id:uid(),...data});
- save();dlg.close();render();}
-function delExam(id){if(!confirm("删除这场考试？"))return;
- S.exams=S.exams.filter(x=>x.id!==id);S.losses=S.losses.filter(l=>l.exam_id!==id);save();dlg.close();render();}
-function saveGoal(){S.goal={target_total:num($("gTotal").value),target_rank:num($("gRank").value)};save();render();}
-function lossForm(){const ex=sorted();
- openDlg(`<h3>登记失分</h3>
- <label>考试</label><select id="lExam">${ex.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join("")}</select>
- <div class="grid2"><div><label>科目</label><select id="lSub">${SUBJECTS.map(s=>`<option>${s}</option>`).join("")}</select></div>
- <div><label>失分</label><input id="lPoints" type="number" inputmode="decimal" placeholder="如 6"></div></div>
- <label>知识点</label><input id="lKnow" placeholder="如 导数单调性">
- <label>原因</label><input id="lReason" placeholder="如 计算失误 / 概念不清 / 时间不够">
- <button class="btn" onclick="saveLoss()">保存</button>
- <button class="btn-ghost" style="width:100%;margin-top:10px" onclick="dlg.close()">取消</button>`);}
-function saveLoss(){const p=num($("lPoints").value);if(p==null||p<=0){alert("填一下失分");return;}
- S.losses.push({id:uid(),exam_id:$("lExam").value,subject:$("lSub").value,points:p,
- knowledge:$("lKnow").value.trim(),reason:$("lReason").value.trim(),created_at:new Date().toISOString()});
- save();dlg.close();render();}
-function delLoss(id){S.losses=S.losses.filter(l=>l.id!==id);save();render();}
-function actionForm(){openDlg(`<h3>添加行动项</h3>
- <label>做什么</label><input id="aTitle" placeholder="如 每天两道导数大题">
- <div class="grid2"><div><label>科目</label><select id="aSub"><option value="">不限</option>${SUBJECTS.map(s=>`<option>${s}</option>`).join("")}</select></div>
- <div><label>截止日期</label><input id="aDue" type="date"></div></div>
- <button class="btn" onclick="saveAction()">保存</button>
- <button class="btn-ghost" style="width:100%;margin-top:10px" onclick="dlg.close()">取消</button>`);}
-function saveAction(){const t=$("aTitle").value.trim();if(!t){alert("填一下做什么");return;}
- S.actions.push({id:uid(),title:t,subject:$("aSub").value||null,status:"todo",due_date:$("aDue").value||null,
- source:"manual",created_at:new Date().toISOString()});save();dlg.close();render();}
-function toggleAction(id){const a=S.actions.find(x=>x.id===id);a.status=a.status==="done"?"todo":"done";
- a.completed_at=a.status==="done"?new Date().toISOString():null;save();render();}
-function cycleAction(id){const a=S.actions.find(x=>x.id===id);
- a.status={todo:"doing",doing:"done",done:"todo"}[a.status]||"todo";save();render();}
-function delAction(id){S.actions=S.actions.filter(a=>a.id!==id);save();render();}
-function saveProfile(){S.student={name:$("pName").value.trim(),class_name:$("pClass").value.trim(),
- combo:$("pCombo").value,exam_mode:$("pMode").value};save();render();alert("已保存");}
-function exportData(){
- const exams=S.exams.map((e,i)=>({id:i+1,_mobile_id:e.id,name:e.name,exam_date:e.exam_date,grade:e.grade,term:e.term,exam_type:e.exam_type,notes:e.notes}));
- const idMap={};S.exams.forEach((e,i)=>idMap[e.id]=i+1);
- const scores=[],results=[];
- S.exams.forEach(e=>{const t=totals(e);
-  results.push({exam_id:idMap[e.id],imported_total:t?.total??null,imported_raw_total:t?.raw??null,imported_total_full:t?.full??null,
-   grade_rank:e.grade_rank,class_rank:e.class_rank,grade_count:e.grade_count,class_count:e.class_count,combo:S.student.combo});
-  for(const s in e.scores){const sc=e.scores[s];scores.push({exam_id:idMap[e.id],subject:s,raw:sc.raw??null,scaled:sc.scaled??null,
-   full_score:sc.full??FULL[s],grade_rank:sc.grade_rank??null,class_rank:sc.class_rank??null});}});
- const data={format:"score-insight",platform:PLATFORM,app_version:APP_VERSION,exported_at:new Date().toISOString(),
-  student:S.student,exams,exam_results:results,scores,
-  student_goals:S.goal,score_losses:S.losses.map(l=>({...l,exam_id:idMap[l.exam_id]??null})),
-  action_items:S.actions,reports:S.reports||[]};
- const a=document.createElement("a");
- a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
- a.download="score-insight-backup.json";a.click();URL.revokeObjectURL(a.href);}
-function importData(input){const f=input.files[0];if(!f)return;
- f.text().then(txt=>{let d;try{d=JSON.parse(txt);}catch(e){alert("文件不是有效的 JSON");return;}
-  if(!confirm("导入将覆盖本机现有数据，继续？"))return;
-  if(Array.isArray(d.exams)&&d.format==="score-insight"){
-   const res={};(d.exam_results||[]).forEach(r=>res[r.exam_id]=r);
-   const sc={};(d.scores||[]).forEach(s=>{(sc[s.exam_id]=sc[s.exam_id]||{})[s.subject]=
-     {raw:s.raw,scaled:s.scaled,full:s.full_score,grade_rank:s.grade_rank,class_rank:s.class_rank};});
-   S={student:d.student||S.student,
-    exams:d.exams.map(e=>({id:uid(),name:e.name,exam_date:e.exam_date||"",grade:e.grade||"",term:e.term||"",
-     exam_type:e.exam_type||"",notes:e.notes||"",grade_rank:res[e.id]?.grade_rank??null,grade_count:res[e.id]?.grade_count??null,
-     class_rank:res[e.id]?.class_rank??null,class_count:res[e.id]?.class_count??null,scores:sc[e.id]||{}})),
-    goal:d.student_goals||{target_total:null,target_rank:null},
-    losses:(d.score_losses||[]).map(l=>({...l,id:l.id||uid()})),
-    actions:(d.action_items||[]).map(a=>({...a,id:a.id||uid()})),reports:d.reports||[]};
-  }else if(Array.isArray(d.exams)){ // 旧手机版 v1 备份
-   S.exams=d.exams.map(e=>{const scores={};for(const k in e.scores)scores[k]={raw:num(e.scores[k])};
-    const m=String(e.rank||"").match(/(\d+)\s*\/\s*(\d+)/);
-    return{id:uid(),name:e.name,exam_date:e.date||"",grade:"",term:"",exam_type:"",notes:"",
-     grade_rank:m?+m[1]:null,grade_count:m?+m[2]:null,class_rank:null,class_count:null,scores};});
-  }else{alert("不认识这个备份格式");return;}
-  save();render();alert("导入成功，共 "+S.exams.length+" 场考试");});}
-function clearAll(){if(!confirm("清空全部数据？不可恢复。"))return;
- S={student:S.student,exams:[],goal:{target_total:null,target_rank:null},losses:[],actions:[],reports:[]};save();go("home");}
-let waitingWorker=null;
-function checkUpdate(manual){
- if(window.Capacitor){fetch(UPDATE_URL,{cache:"no-store"}).then(r=>r.json()).then(d=>{
-   if(d.version&&d.version!==APP_VERSION)alert("有新版本 v"+d.version+"（当前 v"+APP_VERSION+"）。\n"+(d.notes||"")+"\n去 GitHub Releases 下载新 IPA 覆盖安装，数据不会丢。");
-   else if(manual)alert("已是最新版本 v"+APP_VERSION);}).catch(()=>manual&&alert("检查失败，网络不通"));return;}
- if(!("serviceWorker" in navigator)){if(manual)alert("当前浏览器不支持自动更新");return;}
- navigator.serviceWorker.getRegistration().then(reg=>{if(!reg)return;
-  reg.update().then(()=>{if(manual&&!waitingWorker)alert("已是最新版本 v"+APP_VERSION);});});}
-$("updateNowBtn").onclick=()=>{if(waitingWorker)waitingWorker.postMessage({type:"SKIP_WAITING"});};
-if("serviceWorker" in navigator&&!window.Capacitor){
- navigator.serviceWorker.register("sw.js").then(reg=>{
-  const track=w=>{if(!w)return;w.addEventListener("statechange",()=>{
-   if(w.state==="installed"&&navigator.serviceWorker.controller){waitingWorker=w;$("updateBar").style.display="flex";}});};
-  track(reg.installing);reg.addEventListener("updatefound",()=>track(reg.installing));
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden)reg.update();});
- }).catch(()=>{});
- let reloaded=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{
-  if(!reloaded){reloaded=true;location.reload();}});}
-$("verLabel").textContent="v"+APP_VERSION;
-render();checkUpdate(false);
-</script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="成绩洞察" />
+    <title>成绩洞察 · Score Insight</title>
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <!-- 手机版外壳：电脑版 desktop/web_app/index.html 的页面结构原样保留；
+         仅增加移动端 viewport、PWA 信息和 mobile.css。
+         IPA 中底部导航由原生 UITabBar 提供（iOS 26 系统 Liquid Glass），
+         PWA 中由 mobile.css 把原侧边栏改成底部液态玻璃胶囊。 -->
+    <link rel="stylesheet" href="./assets/apple-style.css" />
+    <link rel="stylesheet" href="./assets/app.css" />
+    <link rel="stylesheet" href="./assets/mobile.css" />
+    <script>
+      (function () {
+        var native = location.protocol === "capacitor:" ||
+          (window.Capacitor && window.Capacitor.isNativePlatform &&
+            window.Capacitor.isNativePlatform());
+        if (native) document.documentElement.classList.add("native-tabbar");
+        window.__SI_IS_NATIVE__ = !!native;
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app">
+      <aside id="sidebar" class="as-glass" style="--as-glass-radius: 18px" aria-label="主导航">
+        <div class="sidebar-head">
+          <span class="sidebar-app" id="sidebarApp">成绩洞察</span>
+          <button class="toolbar-icon-btn" id="sidebarToggle" type="button" aria-label="折叠侧边栏" title="折叠侧边栏"></button>
+        </div>
+        <nav id="sidebarNav"></nav>
+        <div class="selection-anchor" id="selectionAnchor" aria-hidden="true">
+          <div class="selection-pill"></div>
+        </div>
+        <div class="sidebar-foot">
+          <div id="sidebarStudent"></div>
+          <div class="sidebar-meta" id="sidebarMeta"></div>
+        </div>
+      </aside>
+      <header id="toolbar">
+        <span class="spacer"></span>
+        <div class="toolbar-cluster as-glass" id="toolbarActions" style="--as-glass-radius: 999px">
+          <button class="capsule ai" id="toolbarAi" type="button"></button>
+          <button class="capsule primary-action" id="toolbarImport" type="button"></button>
+        </div>
+        <div class="scroll-edge" id="scrollEdge"></div>
+      </header>
+      <main id="scroll"><div id="content"></div></main>
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="modalRoot"></div>
+      <div id="boot">
+        <div class="boot-card">
+          <div class="boot-logo">◈</div>
+          <div class="boot-title">成绩洞察</div>
+          <div class="boot-sub" id="bootSub">正在加载…</div>
+        </div>
+      </div>
+    </div>
+    <script src="./assets/source-data.js"></script>
+    <script src="./assets/bridge.js"></script>
+    <script src="./assets/liquid-glass.js"></script>
+    <script src="./assets/charts.js"></script>
+    <script src="./assets/app.js"></script>
+    <script>
+      (function () {
+        "use strict";
+        var pages = ["overview", "charts", "analysis", "papers", "plan",
+          "import", "reports", "settings"];
+        var pendingPage = null;
+        function notifyNative(page) {
+          try {
+            var handler = window.webkit && window.webkit.messageHandlers &&
+              window.webkit.messageHandlers.scoreInsightTab;
+            if (handler && pages.indexOf(page) >= 0) handler.postMessage({ page: page });
+          } catch (e) { /* PWA 无原生桥 */ }
+        }
+        function navigate(page) {
+          if (pages.indexOf(page) < 0) return false;
+          var button = document.querySelector('.nav-item[data-page="' + page + '"]');
+          if (!button) { pendingPage = page; return false; }
+          pendingPage = null;
+          button.click();
+          notifyNative(page);
+          return true;
+        }
+        window.__SI_NATIVE_NAVIGATE__ = navigate;
+        document.addEventListener("click", function (event) {
+          var button = event.target.closest && event.target.closest(".nav-item[data-page]");
+          if (button) notifyNative(button.dataset.page);
+        }, true);
+        var observer = new MutationObserver(function () {
+          if (pendingPage) navigate(pendingPage);
+          var selected = document.querySelector(".nav-item.selected[data-page]");
+          if (selected) notifyNative(selected.dataset.page);
+        });
+        observer.observe(document.documentElement,
+          { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+        if (!window.__SI_IS_NATIVE__ && "serviceWorker" in navigator &&
+            /^https?:$/.test(location.protocol)) {
+          var refreshing = false;
+          navigator.serviceWorker.addEventListener("controllerchange", function () {
+            if (refreshing) return;
+            refreshing = true;
+            location.reload();
+          });
+          navigator.serviceWorker.register("./sw.js").then(function (registration) {
+            function prompt(worker) {
+              if (!worker || !navigator.serviceWorker.controller) return;
+              var bar = document.createElement("div");
+              bar.className = "update-banner";
+              bar.innerHTML = "<span>手机版有新版本可用</span>" +
+                '<button type="button">立即更新</button>';
+              bar.querySelector("button").addEventListener("click", function () {
+                worker.postMessage({ type: "SKIP_WAITING" });
+              });
+              document.body.appendChild(bar);
+            }
+            if (registration.waiting) prompt(registration.waiting);
+            registration.addEventListener("updatefound", function () {
+              var worker = registration.installing;
+              if (!worker) return;
+              worker.addEventListener("statechange", function () {
+                if (worker.state === "installed") prompt(worker);
+              });
+            });
+            document.addEventListener("visibilitychange", function () {
+              if (!document.hidden) registration.update().catch(function () {});
+            });
+          }).catch(function () { /* 离线缓存不可用时仍可在线使用 */ });
+        }
+      })();
+    </script>
+  </body>
 </html>

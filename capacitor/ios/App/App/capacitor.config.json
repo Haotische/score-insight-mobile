@@ -3,7 +3,7 @@
 	"appName": "成绩洞察",
 	"webDir": "www",
 	"ios": {
-		"contentInset": "always"
+		"contentInset": "never"
 	},
 	"packageClassList": []
 }
