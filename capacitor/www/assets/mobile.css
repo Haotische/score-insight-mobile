@@ -477,3 +477,57 @@ html.native-tabbar #content { padding-top: 16px; }
   -webkit-tap-highlight-color: transparent; }
 .si-entry-row + .si-entry-row { border-top: 0.5px solid rgb(120 120 128 / 0.35); }
 .si-entry-row .chev { color: rgb(120 120 128 / 0.8); font-size: 20px; }
+
+/* ---- v3.2.2 横向溢出清零 + 手机比例下调一档 ---- */
+/* 全页不许横向溢出：根容器锁宽，flex/grid 子项可收缩，文字可断行 */
+html, body, #app, #scroll, #content { max-width: 100vw; overflow-x: hidden; }
+#content *, .modal *, .palette * { min-width: 0; }
+.card, .section, .row, .form-row, .btn-row, .paper-toolbar,
+.page-head, .tabs, .legend, .count-row { max-width: 100%; box-sizing: border-box; }
+.row, .btn-row, .page-head { flex-wrap: wrap; }
+input, select, textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
+input[type="date"] { -webkit-appearance: none; appearance: none; text-align: left; }
+.paper-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.paper-toolbar > input[type="search"] { flex: 1 1 100%; }
+.paper-toolbar > select { flex: 1 1 0; width: auto; }
+.paper-toolbar > .hint-text { flex: 0 0 auto; }
+.paper-main, .paper-row .hint-text { overflow-wrap: anywhere; }
+table { max-width: 100%; }
+.badge, .capsule { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* 拥挤感：字号/间距整体下调一档，模块间留白加大 */
+:root {
+  --t-large: 700 23px/29px var(--font-display);
+  --t-title1: 700 20px/26px var(--font-display);
+  --t-title2: 600 16px/21px var(--font-display);
+  --t-title3: 600 14px/19px var(--font-text);
+  --t-body: 400 13px/19px var(--font-text);
+  --t-callout: 400 12px/17px var(--font-text);
+}
+#content { padding-left: 14px; padding-right: 14px; }
+.card { padding: 14px; border-radius: 18px; }
+.section { margin-bottom: 22px; }
+.section-head, .paper-group-head, .report-group-head { margin-bottom: 8px; }
+.metric .value { font-size: 28px; line-height: 34px; }
+.metric.small .value { font-size: 19px; line-height: 24px; }
+.metric { padding: 6px 14px; }
+.summary-grid { grid-template-columns: 1fr; }
+.summary-grid .metric + .metric { border-left: 0; border-top: 0.5px solid var(--hairline-soft); padding-left: 0; }
+input, select, textarea { font-size: 15px; min-height: 40px; padding: 7px 11px; }
+.btn { min-height: 40px; padding: 7px 16px; font-size: 14px; }
+.btn.small { min-height: 34px; font-size: 13px; }
+.form-row { padding: 8px 0; gap: 5px; }
+.form-row > label { font-size: 14px; }
+.row { min-height: 34px; padding: 6px 0; gap: 10px; }
+.settings-cat { height: 50px; font-size: 15px; }
+.si-entry-row { min-height: 46px; font-size: 15px; }
+.chart-box svg { max-height: 300px; }
+.modal { padding: 18px 16px 16px !important; }
+.modal h2 { font-size: 19px; }
+
+/* 关于：取消独立入口，内容直接展示在设置页最下面 */
+.si-about-bottom { margin-top: 28px; }
+.settings-layout.si-detail-mode .si-about-bottom { display: none; }
+.settings-cat[data-settings-cat="update"] { border-radius: 26px; }
+.settings-cat[data-settings-cat="update"]::before { display: none; }
+html.native-tabbar .si-about-bottom { display: none !important; }

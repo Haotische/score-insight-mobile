@@ -2580,7 +2580,6 @@
       { id: "appearance", icon: "catAppearance", label: t("settings_cat_appearance") },
       { id: "system", icon: "catSystem", label: t("settings_cat_system") },
       { id: "update", icon: "catUpdate", label: t("software_update") },
-      { id: "about", icon: "catAbout", label: t("about") },
     ];
     const activeCat = SETTINGS_CATS.some(c => c.id === App.settingsCat)
       ? App.settingsCat : "ai";
@@ -2817,7 +2816,7 @@
       'transition:width .3s"></div></div>' : "") +
       "</div></div>";
     // about
-    panes.about += paneOpen("about") + sectionHead(t("about")) + '<div class="card">' +
+    panes.about += '<div class="si-about-bottom">' + sectionHead(t("about")) + '<div class="card">' +
       '<div class="row"><span>' + esc(t("developer")) +
       '</span><span class="spacer" style="flex:1"></span><span>Haotische</span></div>' +
       '<div class="row"><span>' + esc(t("current_version")) +
@@ -2833,8 +2832,9 @@
         (cat.id === activeCat ? "true" : "false") + '">' + icon(cat.icon) +
         '<span class="settings-cat-label">' + esc(cat.label) + "</span></button>"
       ).join("") + '</nav><div class="settings-panes">' +
-      panes.ai + panes.study + panes.appearance + panes.system + panes.update + panes.about +
-      "</div></div>";
+      panes.ai + panes.study + panes.appearance + panes.system + panes.update +
+      "</div>" + panes.about +
+      "</div>";
     return html;
   }
   function bindSettings(root) {

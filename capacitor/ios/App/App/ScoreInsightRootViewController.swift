@@ -61,11 +61,10 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
                     symbol: "paintpalette"),
         SettingsCat(id: "system", title: "数据系统",
                     symbol: "internaldrive"),
-        // 软件更新/关于挪到设置页最底部（独立分组）
+        // 软件更新在设置页底部；关于不再单独入口，
+        // 内容直接展示在设置列表最下面（见 SettingsListViewController）
         SettingsCat(id: "update", title: "软件更新",
-                    symbol: "arrow.triangle.2.circlepath"),
-        SettingsCat(id: "about", title: "关于",
-                    symbol: "info.circle")
+                    symbol: "arrow.triangle.2.circlepath")
     ]
     private var settingsDetailViewController: PageContainerViewController?
     private var settingsDetailCat: String?
@@ -533,10 +532,10 @@ private final class SettingsListViewController: UITableViewController {
         tableView.register(UITableViewCell.self,
                            forCellReuseIdentifier: "settingsCat")
     }
-    override func numberOfSections(in tableView: UITableView) -> Int { 2 }
+    override func numberOfSections(in tableView: UITableView) -> Int { 3 }
     override func tableView(_ tableView: UITableView,
                             numberOfRowsInSection section: Int) -> Int {
-        section == 0 ? min(4, cats.count) : max(0, cats.count - 4)
+        section == 0 ? min(4, cats.count) : (section == 1 ? max(0, cats.count - 4) : 2)
     }
     private func cat(at indexPath: IndexPath) -> ScoreInsightRootViewController.SettingsCat {
         cats[indexPath.section == 0 ? indexPath.row : 4 + indexPath.row]
@@ -546,6 +545,19 @@ private final class SettingsListViewController: UITableViewController {
         -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(
             withIdentifier: "settingsCat", for: indexPath)
+        if indexPath.section == 2 {
+            // 关于内容直接展示在设置页最下面，不再单独入口
+            var config = cell.defaultContentConfiguration()
+            config.text = indexPath.row == 0 ? "开发者" : "当前版本"
+            config.secondaryText = indexPath.row == 0 ? "Haotische" : "3.2.2"
+            config.textProperties.font = .systemFont(ofSize: 15)
+            config.secondaryTextProperties.font = .systemFont(ofSize: 15)
+            config.prefersSideBySideTextAndSecondaryText = true
+            cell.contentConfiguration = config
+            cell.accessoryType = .none
+            cell.selectionStyle = .none
+            return cell
+        }
         let cat = cat(at: indexPath)
         var config = cell.defaultContentConfiguration()
         config.text = cat.title
@@ -560,6 +572,15 @@ private final class SettingsListViewController: UITableViewController {
     override func tableView(_ tableView: UITableView,
                             didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
+        guard indexPath.section < 2 else { return }
         onSelect?(cat(at: indexPath))
+    }
+    override func tableView(_ tableView: UITableView,
+                            titleForHeaderInSection section: Int) -> String? {
+        section == 2 ? "关于" : nil
+    }
+    override func tableView(_ tableView: UITableView,
+                            titleForFooterInSection section: Int) -> String? {
+        section == 2 ? "分析结果供学习规划参考，不构成升学承诺。" : nil
     }
 }
