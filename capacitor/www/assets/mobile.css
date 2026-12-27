@@ -311,3 +311,18 @@ html.native-tabbar .page-head { margin-bottom: 10px; }
 html.native-tabbar .page-head:not(:has(> .btn, > .btn-row)) {
   display: none;
 }
+
+/* ---- v3.0.4 布局修复 ---- */
+/* IPA：网页视图已由原生层钉在安全区顶边（导航栏含大标题下方），
+   内容顶距只需正常页边距，不再叠加 safe-area 猜高度，
+   静止时大标题/右上角胶囊与内容不重叠、也没有大片空白 */
+html.native-tabbar #content {
+  padding-top: 10px;
+}
+/* 图表等页内页签行：整行在内容区内横向滚动，不钻到右上角胶囊下 */
+html.native-tabbar .tabs { max-width: 100%; }
+/* PWA 右上角胶囊按电脑版原样式收小：高 30、字号 12，
+   AI 胶囊透明无填充只留彩色文字（app.css .capsule.ai 原色） */
+.capsule { height: 30px; font-size: 12px; padding: 0 13px; }
+.capsule.primary-action { padding: 0 16px; }
+.toolbar-cluster { height: 40px; padding: 0 8px; }

@@ -114,9 +114,11 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         return nav
     }
 
-    /// 原生导航栏按钮，恢复电脑版工具栏原样式：两个带文字的胶囊，
-    /// 左「AI 未配置/已就绪」状态胶囊，右「+ 导入」主按钮。
-    /// iOS 26 用系统 Liquid Glass 按钮配置，旧系统用半透明胶囊兜底。
+    /// 原生导航栏按钮，按电脑版工具栏原样式（app.css .capsule）：
+    /// 高 30、字号 12 semibold；AI 胶囊透明无填充无边框、只有文字
+    /// 变色（未配置棕橙、已就绪绿），导入是蓝色填充胶囊白字。
+    /// 两者并排在系统导航栏的玻璃容器里（单层玻璃，不再给 AI
+    /// 胶囊套自己的玻璃填充，避免玻璃叠玻璃）。
     private func addBarButtons(to vc: UIViewController) {
         let aiButton = makeCapsuleButton(
             title: "AI 未配置", prominent: false,
@@ -133,35 +135,45 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         ]
     }
 
+    /// AI 状态文字色：浅色用电脑版原色，深色提亮保证可读。
+    private func aiStatusColor(ready: Bool) -> UIColor {
+        UIColor { traits in
+            if traits.userInterfaceStyle == .dark {
+                return ready
+                    ? UIColor(red: 0.24, green: 0.81, blue: 0.48, alpha: 1)
+                    : UIColor(red: 0.91, green: 0.64, blue: 0.24, alpha: 1)
+            }
+            return ready
+                ? UIColor(red: 0.09, green: 0.45, blue: 0.27, alpha: 1) // #177245
+                : UIColor(red: 0.60, green: 0.36, blue: 0.00, alpha: 1) // #9a5b00
+        }
+    }
+
     private func makeCapsuleButton(title: String, prominent: Bool,
                                    action: Selector) -> UIButton {
-        var config: UIButton.Configuration
-        if #available(iOS 26.0, *) {
-            config = prominent ? .prominentGlass() : .glass()
-        } else {
-            config = .filled()
-            config.background.cornerRadius = 999
-            if !prominent {
-                config.baseBackgroundColor = UIColor.systemGray5
-            }
-        }
+        var config: UIButton.Configuration =
+            prominent ? .filled() : .plain()
         config.title = title
         config.cornerStyle = .capsule
+        // 原样式内边距：AI 胶囊 0 13，导入 0 16；高度固定 30。
         config.contentInsets = NSDirectionalEdgeInsets(
-            top: 6, leading: 12, bottom: 6, trailing: 12)
+            top: 0, leading: prominent ? 16 : 13,
+            bottom: 0, trailing: prominent ? 16 : 13)
         config.titleTextAttributesTransformer =
             UIConfigurationTextAttributesTransformer { attrs in
                 var attrs = attrs
-                attrs.font = .systemFont(ofSize: 13, weight: .semibold)
+                attrs.font = .systemFont(ofSize: 12, weight: .semibold)
                 return attrs
             }
         if prominent {
             config.baseBackgroundColor = .systemBlue
             config.baseForegroundColor = .white
         } else {
-            config.baseForegroundColor = .systemOrange
+            config.baseBackgroundColor = .clear
+            config.baseForegroundColor = aiStatusColor(ready: false)
         }
         let button = UIButton(configuration: config)
+        button.heightAnchor.constraint(equalToConstant: 30).isActive = true
         button.addTarget(self, action: action, for: .touchUpInside)
         return button
     }
@@ -190,10 +202,14 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         host.addChild(bridgeViewController)
         bridgeViewController.view.translatesAutoresizingMaskIntoConstraints = false
         host.view.addSubview(bridgeViewController.view)
+        // 网页顶边钉在安全区顶边（导航栏含大标题的下方），静止时
+        // 内容不与大标题/右上角胶囊重叠，也不用 CSS 猜导航栏高度。
+        // 底部仍延伸到屏幕底边，内容从液态玻璃标签栏下方穿过。
         NSLayoutConstraint.activate([
             bridgeViewController.view.leadingAnchor.constraint(equalTo: host.view.leadingAnchor),
             bridgeViewController.view.trailingAnchor.constraint(equalTo: host.view.trailingAnchor),
-            bridgeViewController.view.topAnchor.constraint(equalTo: host.view.topAnchor),
+            bridgeViewController.view.topAnchor.constraint(
+                equalTo: host.view.safeAreaLayoutGuide.topAnchor),
             bridgeViewController.view.bottomAnchor.constraint(equalTo: host.view.bottomAnchor)
         ])
         bridgeViewController.didMove(toParent: host)
@@ -270,7 +286,7 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
                     button.configuration?.title =
                         aiReady ? "AI 已就绪" : "AI 未配置"
                     button.configuration?.baseForegroundColor =
-                        aiReady ? .systemGreen : .systemOrange
+                        self.aiStatusColor(ready: aiReady)
                     button.accessibilityLabel =
                         aiReady ? "AI 已就绪" : "AI 未配置"
                 }

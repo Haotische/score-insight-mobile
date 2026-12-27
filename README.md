@@ -1,4 +1,4 @@
-# 成绩洞察 手机版 v3.0.3（PWA + IPA）
+# 成绩洞察 手机版 v3.0.4（PWA + IPA）
 
 手机版。基于电脑版（Windows 桌面版）v2.1.0 源码，**直接复用电脑版前端，只把 UI 改成手机版**；不是按功能另写一套。
 
@@ -36,12 +36,13 @@ GitHub Pages：https://haotische.github.io/score-insight-mobile/
 
 ## IPA
 
-Capacitor iOS 工程位于 `capacitor/`。推送 `main` 后由 GitHub Actions 在 `macos-15-intel` 上云编译未签名 IPA 并发布到 Releases，下载后用 AltStore 自签安装。
+Capacitor iOS 工程位于 `capacitor/`。推送 `main` 后由 GitHub Actions 在 `macos-26` 上云编译未签名 IPA 并发布到 Releases，下载后用 AltStore 自签安装。
 
 IPA 底部导航是原生 `UITabBar`，不是网页模拟：在 iOS 26 上由系统框架自动提供 Liquid Glass。网页内部跳转也会同步原生 tab 选中态。
 
 ## 版本
 
+- 手机版 v3.0.4：修复大标题与内容重叠、图表页签遮挡，右上角胶囊按电脑版原样式收小
 - 手机版 v3.0.3：右上角恢复文字胶囊（AI 状态 + 导入）、顶部空白收紧、底部系统液态玻璃悬浮胶囊
 - 手机版 v3.0.2：图表手机高度与字号修复、底部导航精简为 5 入口、IPA 原生组件外壳（系统标签栏/导航栏/更多列表）、图标换回电脑版原图标
 - 手机版 v3.0.1：修复考试冲突选择等细节；直接复用电脑版 v2.1.0 前端源码，仅 UI 移动化；IPA 原生液态玻璃标签栏，PWA CSS 液态玻璃
