@@ -119,7 +119,7 @@
           return selected ? selected.dataset.page : null;
         }
         function ensureSegment() {
-          if (window.__SI_IS_NATIVE__) return;
+          // IPA 与 PWA 都注入分析页图表/报告列表入口（原生分段已取消）
           var page = currentPage();
           var content = document.getElementById("content");
           if (!content) return;
