@@ -70,5 +70,5 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="$GITHUB_REF_NAME"; fi
           gh release create "$TAG" ScoreInsight-unsigned.ipa \
             --title "成绩洞察手机版 $TAG（基于电脑版 v2.1.0）" \
-            --notes "手机版 v3.2.0：全部页面改用 iOS 原生组件；弹窗右上角有关闭叉、比例适配、点外或切页自动关闭；旧数据自动迁移，覆盖安装不丢数据。未签名 IPA，下载后自签安装。PWA: https://haotische.github.io/score-insight-mobile/" \
+            --notes "手机版 v3.2.0：界面全面焕新，各页比例适配手机；弹窗右上角有关闭叉，点弹窗外或切换页面自动关闭；覆盖安装数据保留。未签名 IPA，下载后自签安装。PWA: https://haotische.github.io/score-insight-mobile/" \
             || gh release upload "$TAG" ScoreInsight-unsigned.ipa --clobber

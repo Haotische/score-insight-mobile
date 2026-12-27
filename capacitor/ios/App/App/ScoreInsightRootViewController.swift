@@ -76,7 +76,7 @@ func hexFromColor(_ c: UIColor) -> String {
     return String(format: "#%02x%02x%02x", Int(r*255), Int(g*255), Int(b*255))
 }
 func comboSubjects(_ combo: String) -> [String] {
-    let map: [String:[String]] = ["物":"物理","史":"历史","化":"化学","生":"生物","政":"政治","地":"地理"]
+    let map: [String:String] = ["物":"物理","史":"历史","化":"化学","生":"生物","政":"政治","地":"地理"]
     return combo.compactMap { map[String($0)] }
 }
 
@@ -1356,7 +1356,7 @@ final class PapersVC: ListVC, UISearchResultsUpdating {
                     self?.pick("科目", options: ["全部科目"] + SUBJECTS, current: self?.subjectFilter) {
                         self?.subjectFilter = $0; self?.rebuild()
                     } }),
-            Item(title: "导入试卷", subtitle: "选择 PDF/图片，AI 识别难度与题型；未配置 AI 时只归档",
+            Item(title: "导入试卷", subtitle: "PDF / 图片",
                  symbol: "square.and.arrow.down", accessory: .disclosureIndicator,
                  action: { [weak self] in self?.importPaper() }),
             Item(title: "手动登记试卷", symbol: "pencil", accessory: .disclosureIndicator,
@@ -1477,7 +1477,7 @@ enum PaperFiles {
         return nil
     }
     static func exists(paperId: Int) -> Bool { url(paperId: paperId) != nil }
-    static func store(data: Data, fileName: String, paperId: Int) {
+    static func saveFile(data: Data, fileName: String, paperId: Int) {
         let name = "\(paperId)-\(fileName)"
         try? data.write(to: dir.appendingPathComponent(name))
         store.insert("paper_files", ["paper_id": paperId, "file_name": fileName,
@@ -1636,13 +1636,13 @@ final class ImportVC: ListVC, PHPickerViewControllerDelegate {
         let lastImport = store.rows("imports").last
         var secs: [Section] = [
             Section(title: "不用 AI 直接导入", items: [
-                Item(title: "本地表格导入", subtitle: "xlsx / csv 直导，自动识别列",
+                Item(title: "本地表格导入", subtitle: "xlsx / csv",
                      symbol: "tablecells", accessory: .disclosureIndicator,
                      action: { [weak self] in self?.pickTable() }),
                 Item(title: "手动录入", subtitle: "逐科填分保存",
                      symbol: "pencil", accessory: .disclosureIndicator,
                      action: { [weak self] in self?.presentSheet(ManualEntryVC(existing: nil), large: true) }),
-                Item(title: "恢复备份", subtitle: "score-insight-backup-v2 JSON 直导",
+                Item(title: "恢复备份", subtitle: "JSON 备份文件",
                      symbol: "arrow.counterclockwise", accessory: .disclosureIndicator,
                      action: { [weak self] in self?.pickBackup() }),
             ]),
@@ -2020,7 +2020,7 @@ enum Backup {
                   let comma = dataUrl.firstIndex(of: ","),
                   let blob = Data(base64Encoded: String(dataUrl[dataUrl.index(after: comma)...])),
                   let pid = intv(paper["paper_id"]) else { continue }
-            PaperFiles.store(data: blob, fileName: str(paper["file_name"]), paperId: pid)
+            PaperFiles.saveFile(data: blob, fileName: str(paper["file_name"]), paperId: pid)
         }
         store.save()
     }
@@ -2266,7 +2266,7 @@ enum PaperImporter {
                     "score": num(it["score"]) as Any, "difficulty": num(it["difficulty"]) as Any,
                     "sort_order": i])
             }
-            if !data.isEmpty { PaperFiles.store(data: data, fileName: url.lastPathComponent, paperId: pid) }
+            if !data.isEmpty { PaperFiles.saveFile(data: data, fileName: url.lastPathComponent, paperId: pid) }
             store.save()
             let a = UIAlertController(title: "试卷已导入", message: str(row["title"]), preferredStyle: .alert)
             a.addAction(UIAlertAction(title: "好", style: .default))
@@ -2745,8 +2745,6 @@ final class AboutVC: ListVC {
             Section(items: [
                 Item(title: "成绩洞察", subtitle: "手机版 v\(SI_VERSION)（基于电脑版 v\(SI_DESKTOP)）",
                      symbol: "magnifyingglass"),
-                Item(title: "界面", value: "iOS 原生组件"),
-                Item(title: "数据", value: "本机存储，备份 JSON 兼容"),
             ]),
             Section(footer: "分析结果供学习规划参考，不构成升学承诺。", items: [
                 Item(title: "PWA 版", subtitle: "haotische.github.io/score-insight-mobile",
