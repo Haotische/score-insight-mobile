@@ -321,3 +321,63 @@ body[data-theme="dark"] .si-segment button.selected {
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.45), 0 0 0 0.5px rgb(255 255 255 / 0.08);
 }
 html.native-tabbar .si-segment { display: none !important; }
+
+/* ---- v3.0.6 顶部图层与设置列表 ---- */
+/* 标题区与内容区同色：网页底色改系统背景色（浅白/深黑），
+   不再用电脑版渐变底，避免原生大标题区与内容区色差接缝。
+   卡片仍是分组灰，深浅模式都与标题同图层。 */
+html, body { background: #ffffff; }
+body[data-theme="dark"] { background: #000000; }
+#toolbar {
+  background: linear-gradient(to bottom,
+    rgb(255 255 255 / 0.88), rgb(255 255 255 / 0.55) 70%, rgb(255 255 255 / 0));
+}
+body[data-theme="dark"] #toolbar {
+  background: linear-gradient(to bottom,
+    rgb(0 0 0 / 0.88), rgb(0 0 0 / 0.55) 70%, rgb(0 0 0 / 0));
+}
+/* PWA 右上角玻璃容器收紧：高 38 刚好包住 30 高胶囊 */
+.toolbar-cluster { height: 38px; padding: 0 4px; }
+
+/* 设置页照 iOS 分组列表（原「更多」页样式）：圆角卡片行、
+   左侧蓝色图标、文字、右侧 chevron，点行进入对应设置，
+   取消电脑版顶部页签。列表/详情切换由 index.html 脚本驱动。 */
+.settings-layout { display: block; }
+.settings-cats {
+  position: static; flex-direction: column; flex-wrap: nowrap; gap: 0;
+  background: var(--group-fill);
+  border-radius: 26px; padding: 6px 0; overflow: hidden;
+}
+.settings-cat {
+  width: 100%; height: 54px; padding: 0 16px; gap: 12px;
+  border-radius: 0; background: transparent;
+  font: 400 16px/22px var(--font-text); color: var(--ink);
+  position: relative;
+}
+.settings-cat .nav-icon {
+  width: 24px; height: 24px; color: var(--accent); flex: none;
+}
+.settings-cat-label { flex: 1 1 auto; }
+.settings-cat::after {
+  content: "\203A"; flex: none;
+  font: 400 22px/1 var(--font-text); color: var(--tertiary);
+}
+.settings-cat:not(:last-child)::before {
+  content: ""; position: absolute; left: 52px; right: 0; bottom: 0;
+  height: 0.5px; background: var(--hairline-soft);
+}
+.settings-cat:hover, .settings-cat.selected { background: transparent; font-weight: 400; }
+.settings-cat:active { background: rgb(120 120 128 / 0.16); transform: none; }
+body[data-theme="dark"] .settings-cat:hover,
+body[data-theme="dark"] .settings-cat.selected { background: transparent; }
+/* 列表态只显示分类列表，详情态只显示对应设置内容 */
+.settings-layout.si-list-mode .settings-panes { display: none; }
+.settings-layout.si-detail-mode .settings-cats { display: none; }
+.si-settings-back {
+  display: none; align-items: center; gap: 4px;
+  margin: 0 0 12px; padding: 4px 2px; border: 0; background: transparent;
+  color: var(--accent); font: 400 16px/22px var(--font-text);
+  -webkit-tap-highlight-color: transparent;
+}
+.si-settings-back.show { display: inline-flex; }
+.si-settings-back .chev { font-size: 24px; line-height: 1; }

@@ -150,6 +150,54 @@
             b.classList.toggle("selected", b.dataset.seg === page);
           });
         }
+        /* 设置页分组列表：分类做成 iOS 列表行，点行进入对应
+           设置内容（详情态），返回回列表。分析页分段不动。 */
+        var settingsDetailCat = null;
+        function ensureSettings() {
+          var page = currentPage();
+          if (page !== "settings") { settingsDetailCat = null; return; }
+          var layout = document.querySelector(".settings-layout");
+          if (!layout || layout.dataset.siReady) return;
+          layout.dataset.siReady = "1";
+          var back = document.createElement("button");
+          back.type = "button";
+          back.className = "si-settings-back";
+          back.innerHTML = '<span class="chev">\u2039</span><span>设置</span>';
+          layout.parentNode.insertBefore(back, layout);
+          function showList() {
+            settingsDetailCat = null;
+            layout.classList.add("si-list-mode");
+            layout.classList.remove("si-detail-mode");
+            back.classList.remove("show");
+          }
+          function showDetail(cat) {
+            settingsDetailCat = cat;
+            layout.classList.remove("si-list-mode");
+            layout.classList.add("si-detail-mode");
+            back.classList.add("show");
+            var scroll = document.getElementById("scroll");
+            if (scroll) scroll.scrollTop = 0;
+          }
+          back.addEventListener("click", showList);
+          layout.querySelectorAll("[data-settings-cat]").forEach(function (b) {
+            b.addEventListener("click", function () {
+              showDetail(b.dataset.settingsCat);
+            });
+          });
+          if (settingsDetailCat) {
+            var target = layout.querySelector(
+              '[data-settings-cat="' + settingsDetailCat + '"]');
+            if (target) { target.click(); showDetail(settingsDetailCat); }
+            else showList();
+          } else {
+            showList();
+          }
+        }
+        new MutationObserver(function () { ensureSettings(); })
+          .observe(document.documentElement,
+            { childList: true, subtree: true });
+        ensureSettings();
+
         new MutationObserver(function () { ensureSegment(); })
           .observe(document.documentElement,
             { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });

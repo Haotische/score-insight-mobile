@@ -148,10 +148,29 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
             title: "+ 导入", prominent: true,
             action: #selector(importTapped))
         importButton.accessibilityLabel = "导入"
-        vc.navigationItem.rightBarButtonItems = [
-            UIBarButtonItem(customView: importButton),
-            UIBarButtonItem(customView: aiButton)
-        ]
+        // 两个胶囊装进同一个紧凑容器再作为单个 bar item：
+        // 此前两个 customView 被系统玻璃容器各自撑高撑宽，
+        // 容器变成又宽又高的胖胶囊、导入按钮被压扁。
+        // 容器高 38（胶囊 30 + 上下各 4），宽度贴合内容，
+        // 系统玻璃只包这一层，单层玻璃。
+        let stack = UIStackView(arrangedSubviews: [aiButton, importButton])
+        stack.axis = .horizontal
+        stack.alignment = .center
+        stack.spacing = 2
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        let container = UIView()
+        container.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            stack.topAnchor.constraint(
+                equalTo: container.topAnchor, constant: 4),
+            stack.bottomAnchor.constraint(
+                equalTo: container.bottomAnchor, constant: -4),
+            container.heightAnchor.constraint(equalToConstant: 38)
+        ])
+        vc.navigationItem.rightBarButtonItem =
+            UIBarButtonItem(customView: container)
     }
 
     /// AI 状态文字色：浅色用电脑版原色，深色提亮保证可读。
@@ -175,9 +194,12 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         config.title = title
         config.cornerStyle = .capsule
         // 原样式内边距：AI 胶囊 0 13，导入 0 16；高度固定 30。
+        // 上下内边距给足，让胶囊固有高度就是 30，
+        // 不靠外部约束硬撑（此前 top/bottom 为 0，
+        // 导入按钮在系统容器里被压扁）。
         config.contentInsets = NSDirectionalEdgeInsets(
-            top: 0, leading: prominent ? 16 : 13,
-            bottom: 0, trailing: prominent ? 16 : 13)
+            top: 7, leading: prominent ? 16 : 13,
+            bottom: 7, trailing: prominent ? 16 : 13)
         config.titleTextAttributesTransformer =
             UIConfigurationTextAttributesTransformer { attrs in
                 var attrs = attrs
@@ -193,6 +215,11 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         }
         let button = UIButton(configuration: config)
         button.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        button.setContentHuggingPriority(.required, for: .horizontal)
+        button.setContentCompressionResistancePriority(
+            .required, for: .horizontal)
+        button.setContentCompressionResistancePriority(
+            .required, for: .vertical)
         button.addTarget(self, action: action, for: .touchUpInside)
         return button
     }
@@ -218,6 +245,14 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         bridgeViewController.willMove(toParent: nil)
         bridgeViewController.view.removeFromSuperview()
         bridgeViewController.removeFromParent()
+        // 网页底色与原生标题区统一为系统背景色，消除接缝，
+        // 标题、胶囊、内容看起来在同一图层。
+        bridgeViewController.view.backgroundColor = .systemBackground
+        if let webView = bridgeViewController.webView {
+            webView.backgroundColor = .systemBackground
+            webView.scrollView.backgroundColor = .systemBackground
+            webView.isOpaque = true
+        }
         host.addChild(bridgeViewController)
         bridgeViewController.view.translatesAutoresizingMaskIntoConstraints = false
         host.view.addSubview(bridgeViewController.view)
