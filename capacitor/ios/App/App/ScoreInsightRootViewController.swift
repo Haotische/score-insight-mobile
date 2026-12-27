@@ -294,10 +294,9 @@ private final class MoreListViewController: UITableViewController {
         let cell = tableView.dequeueReusableCell(withIdentifier: "more")
             ?? UITableViewCell(style: .default, reuseIdentifier: "more")
         let tab = sections[indexPath.section].1[indexPath.row]
-        var config = cell.defaultContentConfiguration()
-        config.text = tab.title
-        config.image = UIImage(systemName: tab.symbol)
-        cell.contentConfiguration = config
+        cell.textLabel?.text = tab.title
+        cell.imageView?.image = UIImage(systemName: tab.symbol)
+        cell.imageView?.tintColor = .systemBlue
         cell.accessoryType = .disclosureIndicator
         return cell
     }
