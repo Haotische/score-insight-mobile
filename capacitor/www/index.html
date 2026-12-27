@@ -58,7 +58,7 @@
       <div id="modalRoot"></div>
       <div id="boot">
         <div class="boot-card">
-          <div class="boot-logo">◈</div>
+          <img class="boot-logo" src="./icons/icon-192.png" alt="" width="72" height="72" style="border-radius:18px" />
           <div class="boot-title">成绩洞察</div>
           <div class="boot-sub" id="bootSub">正在加载…</div>
         </div>
@@ -79,7 +79,11 @@
           try {
             var handler = window.webkit && window.webkit.messageHandlers &&
               window.webkit.messageHandlers.scoreInsightTab;
-            if (handler && pages.indexOf(page) >= 0) handler.postMessage({ page: page });
+            if (handler && pages.indexOf(page) >= 0) {
+              var ai = document.getElementById("toolbarAi");
+              handler.postMessage({ page: page,
+                aiReady: !!(ai && ai.classList.contains("good")) });
+            }
           } catch (e) { /* PWA 无原生桥 */ }
         }
         function navigate(page) {
@@ -103,6 +107,73 @@
         });
         observer.observe(document.documentElement,
           { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+
+        /* 手机版导航精简：底部只留总览/图表/分析/试卷/更多，
+           计划/导入/报告/设置收进「更多」面板（原入口按钮仍在 DOM 中，
+           面板点击转发到原按钮，功能与路由不变）。IPA 用原生栏，不注入。 */
+        var morePages = ["plan", "import", "reports", "settings"];
+        function ensureMore() {
+          if (window.__SI_IS_NATIVE__) return;
+          var nav = document.getElementById("sidebarNav");
+          if (!nav || nav.querySelector(".nav-item-more")) return;
+          var first = nav.querySelector('.nav-item[data-page="overview"]');
+          if (!first) return;
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "nav-item nav-item-more";
+          btn.setAttribute("aria-label", "更多");
+          btn.innerHTML =
+            '<svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+            '<circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/>' +
+            '<circle cx="19" cy="12" r="1.8"/></svg>' +
+            '<span class="nav-label">更多</span>';
+          btn.addEventListener("click", openMore);
+          nav.appendChild(btn);
+          syncMore();
+        }
+        function syncMore() {
+          var btn = document.querySelector(".nav-item-more");
+          if (!btn) return;
+          var active = morePages.some(function (page) {
+            var b = document.querySelector('.nav-item[data-page="' + page + '"]');
+            return b && b.classList.contains("selected");
+          });
+          btn.classList.toggle("selected", active);
+        }
+        function openMore() {
+          closeMore();
+          var backdrop = document.createElement("div");
+          backdrop.className = "more-sheet-backdrop";
+          backdrop.id = "moreSheet";
+          var sheet = document.createElement("div");
+          sheet.className = "more-sheet";
+          morePages.forEach(function (page) {
+            var src = document.querySelector('.nav-item[data-page="' + page + '"]');
+            if (!src) return;
+            var item = document.createElement("button");
+            item.type = "button";
+            item.innerHTML = src.innerHTML;
+            item.addEventListener("click", function () {
+              closeMore();
+              src.click();
+            });
+            sheet.appendChild(item);
+          });
+          backdrop.appendChild(sheet);
+          backdrop.addEventListener("click", function (e) {
+            if (e.target === backdrop) closeMore();
+          });
+          document.body.appendChild(backdrop);
+        }
+        function closeMore() {
+          var old = document.getElementById("moreSheet");
+          if (old) old.remove();
+        }
+        new MutationObserver(function () { ensureMore(); syncMore(); })
+          .observe(document.documentElement,
+            { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+        ensureMore();
+
         if (!window.__SI_IS_NATIVE__ && "serviceWorker" in navigator &&
             /^https?:$/.test(location.protocol)) {
           var refreshing = false;

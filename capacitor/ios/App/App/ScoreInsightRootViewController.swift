@@ -2,21 +2,29 @@ import UIKit
 import WebKit
 import Capacitor
 
-/// IPA 原生外壳：网页层仍是电脑版前端原样复用，底部导航改用系统 UITabBar。
-/// iOS 26 上 UITabBar 自动呈现系统 Liquid Glass；旧系统为系统毛玻璃标签栏。
-/// PWA 没有原生层，继续使用 mobile.css 的 CSS 液态玻璃模拟。
-final class ScoreInsightRootViewController: UIViewController, UITabBarDelegate {
-    private struct Tab {
+/// IPA 原生外壳：UI 套壳原生组件。
+/// - 底部导航：系统 UITabBarController 的 UITabBar，iOS 26+ 自动呈现
+///   系统 Liquid Glass，不自绘。
+/// - 顶部：系统 UINavigationBar（大标题 + 原生按钮），网页自绘工具栏在
+///   IPA 中隐藏（mobile.css 的 native-tabbar 规则）。
+/// - 「更多」：原生 UITableView 列表，点选后原生 push 到对应页面。
+/// 网页层仍是电脑版前端原样复用，只承载页面内容；PWA 没有原生层，
+/// 继续使用 mobile.css 的 CSS 液态玻璃模拟。
+final class ScoreInsightRootViewController: UITabBarController, UITabBarControllerDelegate {
+    fileprivate struct Tab {
         let page: String
         let title: String
         let symbol: String
     }
 
-    private let tabs: [Tab] = [
+    // 底部只留 5 个入口不挤；计划/导入/报告/设置在「更多」原生列表里。
+    private let mainTabs: [Tab] = [
         Tab(page: "overview", title: "总览", symbol: "house"),
         Tab(page: "charts", title: "图表", symbol: "chart.bar"),
         Tab(page: "analysis", title: "分析", symbol: "waveform.path.ecg"),
-        Tab(page: "papers", title: "试卷", symbol: "doc.text"),
+        Tab(page: "papers", title: "试卷", symbol: "doc.text")
+    ]
+    private let moreTabs: [Tab] = [
         Tab(page: "plan", title: "计划", symbol: "checkmark.circle"),
         Tab(page: "import", title: "导入", symbol: "square.and.arrow.down"),
         Tab(page: "reports", title: "报告", symbol: "doc.richtext"),
@@ -24,49 +32,40 @@ final class ScoreInsightRootViewController: UIViewController, UITabBarDelegate {
     ]
 
     private let bridgeViewController = CAPBridgeViewController()
-    private let tabBar = UITabBar()
+    private var containers: [String: UIViewController] = [:]
+    private var moreListViewController: MoreListViewController?
+    private var moreWebViewController: UIViewController?
+    private var currentHost: UIViewController?
     private var messageProxy: WeakScriptMessageHandler?
     private var handlerRegistered = false
     private var pendingPage: String?
+    private var aiButtons: [UIBarButtonItem] = []
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-
-        addChild(bridgeViewController)
-        bridgeViewController.view.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(bridgeViewController.view)
-        NSLayoutConstraint.activate([
-            bridgeViewController.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            bridgeViewController.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            bridgeViewController.view.topAnchor.constraint(equalTo: view.topAnchor),
-            bridgeViewController.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
-        bridgeViewController.didMove(toParent: self)
-
-        // 不设置不透明背景，保留系统材质；iOS 26 自动 Liquid Glass。
-        tabBar.delegate = self
+        delegate = self
         tabBar.tintColor = .systemBlue
-        tabBar.unselectedItemTintColor = .secondaryLabel
-        tabBar.items = tabs.enumerated().map { index, tab in
-            let item = UITabBarItem(
-                title: tab.title,
-                image: UIImage(systemName: tab.symbol),
-                selectedImage: UIImage(systemName: tab.symbol + ".fill")
-            )
-            item.tag = index
-            item.accessibilityLabel = tab.title
-            return item
-        }
-        tabBar.selectedItem = tabBar.items?.first
-        tabBar.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(tabBar)
-        NSLayoutConstraint.activate([
-            tabBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            tabBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            tabBar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
 
+        var controllers: [UIViewController] = []
+        for tab in mainTabs {
+            let container = makeContainer(title: tab.title)
+            containers[tab.page] = container
+            controllers.append(makeNavigationController(
+                root: container, tab: tab))
+        }
+        let moreList = MoreListViewController(tabs: moreTabs) { [weak self] tab in
+            self?.openMorePage(tab)
+        }
+        moreList.title = "更多"
+        moreListViewController = moreList
+        let moreTab = Tab(page: "more", title: "更多", symbol: "ellipsis.circle")
+        controllers.append(makeNavigationController(root: moreList, tab: moreTab))
+        viewControllers = controllers
+        selectedIndex = 0
+
+        if let first = containers[mainTabs[0].page] {
+            hostBridge(in: first)
+        }
         registerMessageHandlerIfNeeded()
     }
 
@@ -78,10 +77,108 @@ final class ScoreInsightRootViewController: UIViewController, UITabBarDelegate {
         }
     }
 
-    func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
-        guard tabs.indices.contains(item.tag) else { return }
-        navigateWeb(to: tabs[item.tag].page)
+    // MARK: - Native chrome construction
+
+    private func makeContainer(title: String) -> UIViewController {
+        let vc = UIViewController()
+        vc.title = title
+        vc.view.backgroundColor = .systemBackground
+        vc.navigationItem.largeTitleDisplayMode = .always
+        addBarButtons(to: vc)
+        return vc
     }
+
+    private func makeNavigationController(root: UIViewController, tab: Tab) -> UINavigationController {
+        let nav = UINavigationController(rootViewController: root)
+        nav.navigationBar.prefersLargeTitles = true
+        nav.tabBarItem = UITabBarItem(
+            title: tab.title,
+            image: UIImage(systemName: tab.symbol),
+            selectedImage: UIImage(systemName: tab.symbol + ".fill"))
+        nav.tabBarItem.accessibilityLabel = tab.title
+        if root is MoreListViewController {
+            addBarButtons(to: root)
+        }
+        return nav
+    }
+
+    /// 原生导航栏按钮：AI 状态 + 导入，替代网页自绘胶囊。
+    private func addBarButtons(to vc: UIViewController) {
+        let importButton = UIBarButtonItem(
+            title: "导入", style: .plain, target: self, action: #selector(importTapped))
+        importButton.image = UIImage(systemName: "plus")
+        let aiButton = UIBarButtonItem(
+            title: "AI", style: .plain, target: self, action: #selector(aiTapped))
+        aiButtons.append(aiButton)
+        vc.navigationItem.rightBarButtonItems = [importButton, aiButton]
+    }
+
+    @objc private func importTapped() {
+        // 复用网页原有导入入口的跳转（go("import")），原生层只负责呈现。
+        evaluateWeb("document.getElementById('toolbarImport')?.click();")
+    }
+
+    @objc private func aiTapped() {
+        evaluateWeb("document.getElementById('toolbarAi')?.click();")
+    }
+
+    private func evaluateWeb(_ script: String) {
+        bridgeViewController.webView?.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    // MARK: - Hosting the shared web content
+
+    private func hostBridge(in host: UIViewController) {
+        guard currentHost !== host else { return }
+        currentHost = host
+        bridgeViewController.willMove(toParent: nil)
+        bridgeViewController.view.removeFromSuperview()
+        bridgeViewController.removeFromParent()
+        host.addChild(bridgeViewController)
+        bridgeViewController.view.translatesAutoresizingMaskIntoConstraints = false
+        host.view.addSubview(bridgeViewController.view)
+        NSLayoutConstraint.activate([
+            bridgeViewController.view.leadingAnchor.constraint(equalTo: host.view.leadingAnchor),
+            bridgeViewController.view.trailingAnchor.constraint(equalTo: host.view.trailingAnchor),
+            bridgeViewController.view.topAnchor.constraint(equalTo: host.view.topAnchor),
+            bridgeViewController.view.bottomAnchor.constraint(equalTo: host.view.bottomAnchor)
+        ])
+        bridgeViewController.didMove(toParent: host)
+        registerMessageHandlerIfNeeded()
+    }
+
+    private func openMorePage(_ tab: Tab) {
+        selectedIndex = mainTabs.count
+        guard let nav = viewControllers?[mainTabs.count] as? UINavigationController else { return }
+        let webVC: UIViewController
+        if let existing = moreWebViewController {
+            webVC = existing
+        } else {
+            webVC = makeContainer(title: tab.title)
+            moreWebViewController = webVC
+        }
+        webVC.title = tab.title
+        hostBridge(in: webVC)
+        if nav.topViewController !== webVC {
+            nav.pushViewController(webVC, animated: true)
+        }
+        navigateWeb(to: tab.page)
+    }
+
+    // MARK: - Tab selection
+
+    func tabBarController(_ tabBarController: UITabBarController,
+                          didSelect viewController: UIViewController) {
+        let index = selectedIndex
+        guard index < mainTabs.count else { return } // 「更多」显示原生列表
+        let tab = mainTabs[index]
+        if let container = containers[tab.page] {
+            hostBridge(in: container)
+        }
+        navigateWeb(to: tab.page)
+    }
+
+    // MARK: - Web bridge
 
     private func navigateWeb(to page: String) {
         pendingPage = page
@@ -99,7 +196,6 @@ final class ScoreInsightRootViewController: UIViewController, UITabBarDelegate {
             if (result as? Bool) == true {
                 self?.pendingPage = nil
             } else {
-                // 网页尚在加载时稍后重试；JS 侧也会暂存待跳转页面。
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                     if self?.pendingPage == page {
                         self?.navigateWeb(to: page)
@@ -113,21 +209,80 @@ final class ScoreInsightRootViewController: UIViewController, UITabBarDelegate {
         guard !handlerRegistered,
               let webView = bridgeViewController.webView else { return }
         let proxy = WeakScriptMessageHandler { [weak self] message in
-            guard let body = message.body as? [String: Any],
-                  let page = body["page"] as? String,
-                  let index = self?.tabs.firstIndex(where: { $0.page == page }),
-                  let items = self?.tabBar.items,
-                  items.indices.contains(index) else { return }
-            self?.tabBar.selectedItem = items[index]
-            if self?.pendingPage == page {
-                self?.pendingPage = nil
+            guard let self,
+                  let body = message.body as? [String: Any],
+                  let page = body["page"] as? String else { return }
+            if let aiReady = body["aiReady"] as? Bool {
+                for button in self.aiButtons {
+                    button.title = aiReady ? "AI 已就绪" : "AI 未配置"
+                    button.tintColor = aiReady ? .systemGreen : .systemOrange
+                }
             }
+            self.syncSelection(toPage: page)
         }
         messageProxy = proxy
         webView.configuration.userContentController.add(proxy, name: "scoreInsightTab")
         handlerRegistered = true
     }
+
+    /// 网页内部跳转时同步原生选中态与宿主容器。
+    private func syncSelection(toPage page: String) {
+        if let index = mainTabs.firstIndex(where: { $0.page == page }) {
+            if selectedIndex != index { selectedIndex = index }
+            if let container = containers[page] {
+                hostBridge(in: container)
+            }
+        } else if let tab = moreTabs.first(where: { $0.page == page }) {
+            // 已在「更多」页面容器中时不重复 push
+            if currentHost !== moreWebViewController || selectedIndex != mainTabs.count {
+                openMorePage(tab)
+            } else {
+                moreWebViewController?.title = tab.title
+            }
+        }
+    }
 }
+
+/// 「更多」原生列表：计划/导入/报告/设置，系统表格样式。
+private final class MoreListViewController: UITableViewController {
+    private let tabs: [ScoreInsightRootViewController.Tab]
+    private let onSelect: (ScoreInsightRootViewController.Tab) -> Void
+
+    init(tabs: [ScoreInsightRootViewController.Tab],
+         onSelect: @escaping (ScoreInsightRootViewController.Tab) -> Void) {
+        self.tabs = tabs
+        self.onSelect = onSelect
+        super.init(style: .insetGrouped)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func tableView(_ tableView: UITableView,
+                            numberOfRowsInSection section: Int) -> Int {
+        tabs.count
+    }
+
+    override func tableView(_ tableView: UITableView,
+                            cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "more")
+            ?? UITableViewCell(style: .default, reuseIdentifier: "more")
+        let tab = tabs[indexPath.row]
+        var config = cell.defaultContentConfiguration()
+        config.text = tab.title
+        config.image = UIImage(systemName: tab.symbol)
+        cell.contentConfiguration = config
+        cell.accessoryType = .disclosureIndicator
+        return cell
+    }
+
+    override func tableView(_ tableView: UITableView,
+                            didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
+        onSelect(tabs[indexPath.row])
+    }
+}
+
 
 private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
     private let handler: (WKScriptMessage) -> Void

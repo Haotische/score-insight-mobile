@@ -7,6 +7,13 @@
   const PALETTE = ["#0088ff", "#34c759", "#ff8d28", "#ff2d55", "#cb30e0",
     "#6159f5", "#00c3d0", "#ff383c", "#00c8b3", "#8e8e93"];
   const INK = "#1d1d1f", SECONDARY = "#6e6e73", GRID = "rgba(60,60,67,0.12)";
+  /* 手机版 UI 适配：窄屏时按手机宽度重新排图表几何（更窄的画布、
+     更高的图、更大的字），避免桌面 1120 宽的图缩到手机上被压成细条。
+     数据与计算口径不变；宽屏保持电脑版原样。 */
+  const NARROW = typeof window !== "undefined" && window.innerWidth < 640;
+  const FS = NARROW ? 21 : 12;
+  const CW = NARROW ? 620 : 1120;
+  const chH = h => NARROW ? Math.round(h * 1.6) : h;
 
   function esc(v) {
     return String(v == null ? "" : v)
@@ -25,7 +32,8 @@
   }
   function shortName(name) {
     const s = String(name || "");
-    return s.length > 7 ? s.slice(0, 7) + "…" : s;
+    const max = NARROW ? 5 : 7;
+    return s.length > max ? s.slice(0, max) + "…" : s;
   }
 
   /* Generic multi-series line chart.
@@ -34,7 +42,7 @@
             xLabels:[...], area} */
   function lineChart(series, opts) {
     const o = Object.assign({ height: 360 }, opts || {});
-    const W = 1120, H = o.height, L = 64, R = 24, T = 26, B = 44;
+    const W = CW, H = chH(o.height), L = NARROW ? 76 : 64, R = 24, T = NARROW ? 38 : 26, B = NARROW ? 58 : 44;
     const iw = W - L - R, ih = H - T - B;
     let values = [];
     series.forEach(s => s.points.forEach(p => { if (p.y != null) values.push(p.y); }));
@@ -62,19 +70,19 @@
       out.push('<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y +
         '" stroke="' + GRID + '"/>');
       out.push('<text x="' + (L - 8) + '" y="' + (y + 4) + '" text-anchor="end" ' +
-        'font-size="12" fill="' + SECONDARY + '">' + esc(yFmt(v)) + "</text>");
+        'font-size="' + FS + '" fill="' + SECONDARY + '">' + esc(yFmt(v)) + "</text>");
     }
     (o.refLines || []).forEach(r => {
       const y = Y(r.y);
       out.push('<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y +
         '" stroke="' + (r.color || "#ff8d28") + '" stroke-dasharray="5 4"/>');
       if (r.label) out.push('<text x="' + (W - R) + '" y="' + (y - 5) +
-        '" text-anchor="end" font-size="12" fill="' + (r.color || "#ff8d28") + '">' +
+        '" text-anchor="end" font-size="' + FS + '" fill="' + (r.color || "#ff8d28") + '">' +
         esc(r.label) + "</text>");
     });
     (o.xLabels || []).forEach((label, i) => {
-      out.push('<text x="' + X(i) + '" y="' + (H - 16) + '" text-anchor="middle" ' +
-        'font-size="12" fill="' + SECONDARY + '">' + esc(shortName(label)) + "</text>");
+      out.push('<text x="' + X(i) + '" y="' + (H - (NARROW ? 20 : 16)) + '" text-anchor="middle" ' +
+        'font-size="' + FS + '" fill="' + SECONDARY + '">' + esc(shortName(label)) + "</text>");
     });
     series.forEach(s => {
       const pts = s.points.filter(p => p.y != null);
@@ -85,19 +93,19 @@
       }
       if (pts.length > 1) {
         out.push('<path d="' + pts.map((p, i) => (i ? "L" : "M") + X(p.x) + " " + Y(p.y)).join(" ") +
-          '" fill="none" stroke="' + s.color + '" stroke-width="' + (s.width || 2.5) + '"' +
+          '" fill="none" stroke="' + s.color + '" stroke-width="' + (s.width || (NARROW ? 4 : 2.5)) + '"' +
           (s.dashed ? ' stroke-dasharray="6 4"' : "") + ' stroke-linejoin="round" stroke-linecap="round"/>');
       }
       if (s.markers !== false) {
         pts.forEach(p => {
-          out.push('<circle cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="4" fill="#fff" stroke="' +
+          out.push('<circle cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="' + (NARROW ? 6.5 : 4) + '" fill="#fff" stroke="' +
             s.color + '" stroke-width="2.5"><title>' + esc(p.note || "") + "</title></circle>");
         });
       }
       if (s.labels) {
         pts.forEach(p => {
           out.push('<text x="' + X(p.x) + '" y="' + (Y(p.y) - 10 - (p.labelDy || 0)) + '" text-anchor="middle" ' +
-            'font-size="12" font-weight="600" fill="' + INK + '">' + esc(p.label) + "</text>");
+            'font-size="' + FS + '" font-weight="600" fill="' + INK + '">' + esc(p.label) + "</text>");
         });
       }
     });
@@ -151,7 +159,7 @@
     const classPanel = rankPanel("class_rank", "class_count", t.classRank, PALETTE[2], true);
     return '<div class="chart-box">' + panelTitle(t.rate + "（" + t.total + " / 满分）") +
       lineChart([{ name: t.rate, color: PALETTE[0], points: pts, area: true, labels: true }],
-        { height: 320, xLabels: exams.map((e, i) => String(e.exam_name).slice(0, 5) + "·满分" + (fullNote[i] || "—")),
+        { height: 320, xLabels: exams.map((e, i) => NARROW ? String(e.exam_name) : String(e.exam_name).slice(0, 5) + "·满分" + (fullNote[i] || "—")),
           yMin: 0, yMax: 105, yFormat: v => fmt(v, 0) + "%",
           refLines: [{ y: 60, label: "60%", color: "#ff8d28" }], emptyText: t.empty }) +
       "</div>" + gradePanel + classPanel +
@@ -188,7 +196,7 @@
       note: e.exam_name + " " + (e.total_full ? fmt(num(e.total_score) / num(e.total_full) * 100) + "%" : "—"),
     }));
     // delta bars under the rate line
-    const W = 1120, H = 190, L = 64, R = 24, T = 24, B = 44;
+    const W = CW, H = chH(190), L = NARROW ? 76 : 64, R = 24, T = NARROW ? 36 : 24, B = NARROW ? 58 : 44;
     const iw = W - L - R, ih = H - T - B;
     const deltas = rates.map((p, i) => i === 0 || p.y == null || rates[i - 1].y == null
       ? null : p.y - rates[i - 1].y);
@@ -202,13 +210,13 @@
     deltas.forEach((d, i) => {
       if (d == null) return;
       const h = Math.abs(d) * scale, y = d >= 0 ? zeroY - h : zeroY;
-      bars.push('<rect x="' + (X(i) - 16) + '" y="' + y + '" width="32" height="' + Math.max(h, 1) +
+      bars.push('<rect x="' + (X(i) - (NARROW ? 23 : 16)) + '" y="' + y + '" width="' + (NARROW ? 46 : 32) + '" height="' + Math.max(h, 1) +
         '" rx="4" fill="' + (d >= 0 ? PALETTE[1] : "#ff383c") + '"><title>' +
         esc(exams[i].exam_name + " " + (d >= 0 ? "+" : "") + fmt(d) + "pp") + "</title></rect>");
       bars.push('<text x="' + X(i) + '" y="' + (d >= 0 ? y - 6 : y + h + 16) +
-        '" text-anchor="middle" font-size="12" font-weight="600" fill="' + INK + '">' +
+        '" text-anchor="middle" font-size="' + FS + '" font-weight="600" fill="' + INK + '">' +
         (d >= 0 ? "+" : "") + fmt(d) + "</text>");
-      bars.push('<text x="' + X(i) + '" y="' + (H - 16) + '" text-anchor="middle" font-size="12" fill="' +
+      bars.push('<text x="' + X(i) + '" y="' + (H - (NARROW ? 20 : 16)) + '" text-anchor="middle" font-size="' + FS + '" fill="' +
         SECONDARY + '">' + esc(shortName(exams[i].exam_name)) + "</text>");
     });
     bars.push("</svg>");
@@ -267,14 +275,14 @@
   function profileChart(result, t) {
     const summary = result.subject_summary || [];
     if (!summary.length) return emptyBox(t.empty);
-    const W = 1120, rowH = 52, H = summary.length * rowH + 70, L = 110, R = 190, T = 30;
+    const W = CW, rowH = NARROW ? 84 : 52, H = summary.length * rowH + (NARROW ? 96 : 70), L = NARROW ? 96 : 110, R = NARROW ? 236 : 190, T = NARROW ? 40 : 30;
     const iw = W - L - R;
     const X = v => L + (Math.max(0, Math.min(100, v)) / 100) * iw;
     let out = ['<svg viewBox="0 0 ' + W + " " + H + '" role="img">'];
     [0, 25, 50, 75, 100].forEach(v => {
       out.push('<line x1="' + X(v) + '" x2="' + X(v) + '" y1="' + (T - 8) + '" y2="' + (H - 34) +
         '" stroke="' + GRID + '"/>');
-      out.push('<text x="' + X(v) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="12" fill="' +
+      out.push('<text x="' + X(v) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="' + FS + '" fill="' +
         SECONDARY + '">' + v + "%</text>");
     });
     summary.forEach((s, i) => {
@@ -282,7 +290,7 @@
       const mean = num(s.avg_rate);
       const std = num(s.volatility) || 0;
       const color = PALETTE[i % PALETTE.length];
-      out.push('<text x="' + (L - 12) + '" y="' + (y + 20) + '" text-anchor="end" font-size="13" ' +
+      out.push('<text x="' + (L - 12) + '" y="' + (y + 20) + '" text-anchor="end" font-size="' + (FS + 1) + '" ' +
         'font-weight="600" fill="' + INK + '">' + esc(s.subject) + "</text>");
       out.push('<rect x="' + L + '" y="' + (y + 6) + '" width="' + iw + '" height="14" rx="7" fill="rgba(120,120,128,0.14)"/>');
       if (mean != null) {
@@ -291,7 +299,7 @@
           '" height="14" rx="7" fill="' + color + '" opacity="0.35"><title>' +
           esc(s.subject + " " + t.mean + " " + fmt(mean) + "% ± " + fmt(std) + "pp") + "</title></rect>");
         out.push('<rect x="' + (X(mean) - 2) + '" y="' + (y + 2) + '" width="4" height="22" rx="2" fill="' + color + '"/>');
-        out.push('<text x="' + (W - R + 14) + '" y="' + (y + 20) + '" font-size="12" fill="' + SECONDARY + '">' +
+        out.push('<text x="' + (W - R + 14) + '" y="' + (y + 20) + '" font-size="' + FS + '" fill="' + SECONDARY + '">' +
           esc(t.mean + " " + fmt(mean) + "% · " + t.volatility + " " + fmt(std) + "pp") + "</text>");
       }
     });
@@ -377,7 +385,7 @@
       out.push('<line x1="' + cx + '" y1="' + cy + '" x2="' + outer[0].toFixed(1) +
         '" y2="' + outer[1].toFixed(1) + '" stroke="' + GRID + '"/>');
       out.push('<text x="' + label[0].toFixed(1) + '" y="' + (label[1] + 5).toFixed(1) +
-        '" text-anchor="' + anchor + '" font-size="16" font-weight="600" fill="' +
+        '" text-anchor="' + anchor + '" font-size="' + (NARROW ? 21 : 16) + '" font-weight="600" fill="' +
         INK + '">' + esc(axis.subject) + "</text>");
     });
     if (hasUsual) {
