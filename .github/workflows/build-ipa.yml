@@ -1,6 +1,6 @@
 name: Build unsigned IPA
 
-# 手机版 v3.2.0 起 IPA 为全原生 iOS 应用（无 Capacitor、无网页界面资源；
+# 手机版 v3.2.1 起 IPA 为全原生 iOS 应用（无 Capacitor、无网页界面资源；
 # 隐藏 WebView 仅作旧版 localStorage 数据迁移桥）。
 # 推 main 自动云编译未签名 IPA 并发布到 Releases；也可手动 Run 或打 v* tag。
 on:
@@ -66,9 +66,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v3.2.0"
+          TAG="v3.2.1"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="$GITHUB_REF_NAME"; fi
           gh release create "$TAG" ScoreInsight-unsigned.ipa \
             --title "成绩洞察手机版 ${TAG}（基于电脑版 v2.1.0）" \
-            --notes "手机版 v3.2.0：界面全面焕新，各页比例适配手机；弹窗右上角有关闭叉，点弹窗外或切换页面自动关闭；覆盖安装数据保留。未签名 IPA，下载后自签安装。PWA: https://haotische.github.io/score-insight-mobile/" \
+            --notes "手机版 v3.2.1：修复分析页得分率、年级排名、班级排名等数值不显示的问题，各页数值完整呈现；覆盖安装数据保留。未签名 IPA，下载后自签安装。PWA: https://haotische.github.io/score-insight-mobile/" \
             || gh release upload "$TAG" ScoreInsight-unsigned.ipa --clobber

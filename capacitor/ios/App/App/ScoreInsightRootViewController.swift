@@ -6,13 +6,13 @@ import PhotosUI
 import QuickLook
 import Compression
 
-// 成绩洞察手机版 v3.2.0（基于电脑版 v2.1.0）：全部 iOS 原生组件。
+// 成绩洞察手机版 v3.2.1（基于电脑版 v2.1.0）：全部 iOS 原生组件。
 // 界面层不再使用 WKWebView；仅首次启动时用隐藏 WebView 读取旧版
 // localStorage（score_insight_mobile_db_v3）做一次性数据迁移，
 // 之后数据存原生 Documents JSON，备份格式 score-insight-backup-v2 兼容。
 
 typealias Row = [String: Any]
-let SI_VERSION = "3.2.0"
+let SI_VERSION = "3.2.1"
 let SI_DESKTOP = "2.1.0"
 let SUBJECTS = ["语文","数学","英语","物理","化学","生物","政治","历史","地理"]
 let SUBJECT_FULL: [String: Double] = ["语文":150,"数学":150,"英语":150,"物理":100,"化学":100,"生物":100,"政治":100,"历史":100,"地理":100]
@@ -373,9 +373,14 @@ class ListVC: UITableViewController {
                 field.widthAnchor.constraint(equalTo: cell.contentView.widthAnchor, multiplier: 0.55)])
             cell.selectionStyle = .none
         } else if let v = it.value {
+            // accessoryView 必须有明确尺寸，否则标签零宽不显示（v3.2.1 分析页数值空白根因）
             let lab = UILabel(); lab.text = v
             lab.font = .systemFont(ofSize: 15); lab.textColor = .secondaryLabel
             lab.numberOfLines = 2; lab.textAlignment = .right
+            let maxW: CGFloat = 180
+            let fit = lab.sizeThatFits(CGSize(width: maxW, height: .greatestFiniteMagnitude))
+            lab.frame = CGRect(x: 0, y: 0, width: min(max(fit.width, 24), maxW),
+                               height: max(fit.height, 20))
             cell.accessoryView = lab
         }
         return cell
@@ -926,8 +931,8 @@ final class AnalysisVC: ListVC {
         var secs: [Section] = []
         secs.append(Section(title: "最近考试 · \(latest.name)", items: [
             Item(title: "得分率", value: latest.rate.map { String(format: "%.1f%%", $0) } ?? "—", symbol: "percent"),
-            Item(title: "年级排名", value: latest.gradeRank.map { "\($0)" } ?? "—", symbol: "list.number"),
-            Item(title: "班级排名", value: latest.classRank.map { "\($0)" } ?? "—", symbol: "person.2"),
+            Item(title: "年级排名", value: latest.gradeRank.map { "\($0)" + (intv(latest.result["grade_count"]).map { " / \($0)" } ?? "") } ?? "—", symbol: "list.number"),
+            Item(title: "班级排名", value: latest.classRank.map { "\($0)" + (intv(latest.result["class_count"]).map { " / \($0)" } ?? "") } ?? "—", symbol: "person.2"),
         ]))
         let stats = subjectStats()
         if !stats.isEmpty {

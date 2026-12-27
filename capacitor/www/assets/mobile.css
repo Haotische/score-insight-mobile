@@ -427,7 +427,7 @@ img, svg, canvas { max-width: 100%; }
 /* 原生详情页顶部留白，内容不贴导航栏被切 */
 html.native-tabbar #content { padding-top: 16px; }
 
-/* ---- v3.2.0 弹窗类统一 sheet 规则 ----
+/* ---- v3.2.1 弹窗类统一 sheet 规则 ----
    右上角关闭叉、比例适配手机（不盖满、不压标签栏）、内容可滚动、
    点弹窗外关闭、切换页面自动关闭（index.html 注入逻辑）。 */
 .modal-backdrop, .palette-backdrop {
