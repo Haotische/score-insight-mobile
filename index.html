@@ -108,11 +108,10 @@
         observer.observe(document.documentElement,
           { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
 
-        /* 手机版导航：底部总览/分析/计划/试卷/更多；图表/报告移入
-           「分析」页顶部分段切换；导入/设置收进「更多」面板（原入口
-           按钮仍在 DOM 中，点击转发到原按钮，功能与路由不变）。
+        /* 手机版导航（定版）：底部总览/分析/计划/试卷/设置；图表/报告
+           移入「分析」页顶部分段切换；导入靠右上角「+ 导入」胶囊与
+           页内入口（原入口按钮仍在 DOM 中，点击转发，路由不变）。
            IPA 用原生栏与原生分段控件，不注入网页版。 */
-        var morePages = ["import", "settings"];
         var analysisPages = ["analysis", "charts", "reports"];
         var analysisLabels = { analysis: "分析", charts: "图表", reports: "报告" };
         function currentPage() {
@@ -151,67 +150,9 @@
             b.classList.toggle("selected", b.dataset.seg === page);
           });
         }
-        function ensureMore() {
-          if (window.__SI_IS_NATIVE__) return;
-          var nav = document.getElementById("sidebarNav");
-          if (!nav || nav.querySelector(".nav-item-more")) return;
-          var first = nav.querySelector('.nav-item[data-page="overview"]');
-          if (!first) return;
-          var btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "nav-item nav-item-more";
-          btn.setAttribute("aria-label", "更多");
-          btn.innerHTML =
-            '<svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
-            '<circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/>' +
-            '<circle cx="19" cy="12" r="1.8"/></svg>' +
-            '<span class="nav-label">更多</span>';
-          btn.addEventListener("click", openMore);
-          nav.appendChild(btn);
-          syncMore();
-        }
-        function syncMore() {
-          var btn = document.querySelector(".nav-item-more");
-          if (!btn) return;
-          var active = morePages.some(function (page) {
-            var b = document.querySelector('.nav-item[data-page="' + page + '"]');
-            return b && b.classList.contains("selected");
-          });
-          btn.classList.toggle("selected", active);
-        }
-        function openMore() {
-          closeMore();
-          var backdrop = document.createElement("div");
-          backdrop.className = "more-sheet-backdrop";
-          backdrop.id = "moreSheet";
-          var sheet = document.createElement("div");
-          sheet.className = "more-sheet";
-          morePages.forEach(function (page) {
-            var src = document.querySelector('.nav-item[data-page="' + page + '"]');
-            if (!src) return;
-            var item = document.createElement("button");
-            item.type = "button";
-            item.innerHTML = src.innerHTML;
-            item.addEventListener("click", function () {
-              closeMore();
-              src.click();
-            });
-            sheet.appendChild(item);
-          });
-          backdrop.appendChild(sheet);
-          backdrop.addEventListener("click", function (e) {
-            if (e.target === backdrop) closeMore();
-          });
-          document.body.appendChild(backdrop);
-        }
-        function closeMore() {
-          var old = document.getElementById("moreSheet");
-          if (old) old.remove();
-        }
-        new MutationObserver(function () { ensureMore(); syncMore(); ensureSegment(); })
+        new MutationObserver(function () { ensureSegment(); })
           .observe(document.documentElement,
             { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
-        ensureMore();
         ensureSegment();
 
         if (!window.__SI_IS_NATIVE__ && "serviceWorker" in navigator &&

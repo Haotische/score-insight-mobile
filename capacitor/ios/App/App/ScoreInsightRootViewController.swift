@@ -7,15 +7,16 @@ import Capacitor
 ///   系统 Liquid Glass，不自绘。
 /// - 顶部：系统 UINavigationBar（大标题 + 原生按钮），网页自绘工具栏在
 ///   IPA 中隐藏（mobile.css 的 native-tabbar 规则）。
-/// - 「更多」：原生 UITableView 列表，点选后原生 push 到对应页面。
+/// - 「导入」不占底部标签：右上角「+ 导入」胶囊触发，原生 push
+///   到导入页，返回回到原页面。
 /// 网页层仍是电脑版前端原样复用，只承载页面内容；PWA 没有原生层，
 /// 继续使用 mobile.css 的 CSS 液态玻璃模拟。
 ///
 /// 与电脑版原 UI 逻辑的映射（desktop/web_app）：
 /// - 电脑版是 macOS 结构：悬浮玻璃侧边栏 source list（分组 学习/数据/系统）
 ///   + 悬浮玻璃工具栏（全局 AI 状态 + 导入主操作）+ 内容页 page-head。
-/// - 手机版按 HIG 换成 iOS 结构：侧边栏分组 -> 底部标签栏（学习组核心
-///   4 页）+「更多」原生列表（保留原分组 section）；工具栏 -> 导航栏
+/// - 手机版按 HIG 换成 iOS 结构：侧边栏 -> 底部标签栏（总览/分析/
+///   计划/试卷/设置，图表/报告移入分析页分段）；工具栏 -> 导航栏
 ///   trailing（AI 状态次要、导入主操作）；page-head 标题 -> 导航栏大标题，
 ///   页内操作留在内容区。玻璃只在导航层，内容层保持实底。
 final class ScoreInsightRootViewController: UITabBarController, UITabBarControllerDelegate {
@@ -25,16 +26,13 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         let symbol: String
     }
 
-    // 底部 5 个入口：总览/分析/计划/试卷/更多。「图表」「报告」
-    // 移入「分析」页顶部分段切换；导入/设置在「更多」原生列表里。
+    // 底部 5 个标签：总览/分析/计划/试卷/设置。「图表」「报告」
+    // 移入「分析」页顶部分段切换；导入靠右上角胶囊原生 push。
     private let mainTabs: [Tab] = [
         Tab(page: "overview", title: "总览", symbol: "house"),
         Tab(page: "analysis", title: "分析", symbol: "waveform.path.ecg"),
         Tab(page: "plan", title: "计划", symbol: "checkmark.circle"),
-        Tab(page: "papers", title: "试卷", symbol: "doc.text")
-    ]
-    private let moreTabs: [Tab] = [
-        Tab(page: "import", title: "导入", symbol: "square.and.arrow.down"),
+        Tab(page: "papers", title: "试卷", symbol: "doc.text"),
         Tab(page: "settings", title: "设置", symbol: "gearshape")
     ]
     // 「分析」页内分段：分析/图表/报告，切换显示对应原页面内容。
@@ -43,8 +41,10 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
 
     private let bridgeViewController = CAPBridgeViewController()
     private var containers: [String: UIViewController] = [:]
-    private var moreListViewController: MoreListViewController?
-    private var moreWebViewController: UIViewController?
+    private var importViewController: PageContainerViewController?
+    private var pageBeforeImport: String = "overview"
+    private var lastSyncedPage: String = "overview"
+    private var suppressImportPop = false
     private var currentHost: UIViewController?
     private var messageProxy: WeakScriptMessageHandler?
     private var handlerRegistered = false
@@ -66,16 +66,6 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         if let analysis = containers["analysis"] {
             addAnalysisSegment(to: analysis)
         }
-        let moreList = MoreListViewController(sections: [
-            ("数据", [moreTabs[0]]),
-            ("系统", [moreTabs[1]])
-        ]) { [weak self] tab in
-            self?.openMorePage(tab)
-        }
-        moreList.title = "更多"
-        moreListViewController = moreList
-        let moreTab = Tab(page: "more", title: "更多", symbol: "ellipsis.circle")
-        controllers.append(makeNavigationController(root: moreList, tab: moreTab))
         viewControllers = controllers
         selectedIndex = 0
 
@@ -140,9 +130,6 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
             image: UIImage(systemName: tab.symbol),
             selectedImage: UIImage(systemName: tab.symbol + ".fill"))
         nav.tabBarItem.accessibilityLabel = tab.title
-        if root is MoreListViewController {
-            addBarButtons(to: root)
-        }
         return nav
     }
 
@@ -259,22 +246,51 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         registerMessageHandlerIfNeeded()
     }
 
-    private func openMorePage(_ tab: Tab) {
-        selectedIndex = mainTabs.count
-        guard let nav = viewControllers?[mainTabs.count] as? UINavigationController else { return }
-        let webVC: UIViewController
-        if let existing = moreWebViewController {
-            webVC = existing
+    /// 导入页原生 push 到当前标签的导航栈；返回时回到进入前的页面。
+    private func openImportPage() {
+        guard let nav = selectedViewController as? UINavigationController
+        else { return }
+        let importVC: PageContainerViewController
+        if let existing = importViewController {
+            importVC = existing
         } else {
-            webVC = makeContainer(title: tab.title)
-            moreWebViewController = webVC
+            importVC = PageContainerViewController()
+            importVC.title = "导入"
+            importVC.view.backgroundColor = .systemBackground
+            importVC.navigationItem.largeTitleDisplayMode = .always
+            addBarButtons(to: importVC)
+            importVC.onWillPop = { [weak self] in
+                guard let self, !self.suppressImportPop else { return }
+                let back = self.pageBeforeImport
+                if self.analysisPages.contains(back),
+                   let index = self.mainTabs.firstIndex(
+                       where: { $0.page == "analysis" }) {
+                    self.selectedIndex = index
+                    if let container = self.containers["analysis"] {
+                        self.hostBridge(in: container)
+                    }
+                    self.analysisSegment?.selectedSegmentIndex =
+                        self.analysisPages.firstIndex(of: back) ?? 0
+                } else if let container = self.containers[back] {
+                    self.hostBridge(in: container)
+                }
+                self.navigateWeb(to: back)
+            }
+            importViewController = importVC
         }
-        webVC.title = tab.title
-        hostBridge(in: webVC)
-        if nav.topViewController !== webVC {
-            nav.pushViewController(webVC, animated: true)
+        hostBridge(in: importVC)
+        if nav.topViewController !== importVC {
+            nav.pushViewController(importVC, animated: true)
         }
-        navigateWeb(to: tab.page)
+    }
+
+    private func popImportIfNeeded() {
+        guard let importVC = importViewController,
+              let nav = importVC.navigationController,
+              nav.topViewController === importVC else { return }
+        suppressImportPop = true
+        nav.popViewController(animated: false)
+        suppressImportPop = false
     }
 
     // MARK: - Tab selection
@@ -282,7 +298,8 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
     func tabBarController(_ tabBarController: UITabBarController,
                           didSelect viewController: UIViewController) {
         let index = selectedIndex
-        guard index < mainTabs.count else { return } // 「更多」显示原生列表
+        guard index < mainTabs.count else { return }
+        popImportIfNeeded()
         let tab = mainTabs[index]
         if let container = containers[tab.page] {
             hostBridge(in: container)
@@ -348,6 +365,7 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
 
     /// 网页内部跳转时同步原生选中态与宿主容器。
     private func syncSelection(toPage page: String) {
+        if page != "import" { popImportIfNeeded() }
         if let segmentIndex = analysisPages.firstIndex(of: page) {
             // 图表/报告已移入「分析」：选中分析标签并同步分段。
             if let index = mainTabs.firstIndex(where: { $0.page == "analysis" }),
@@ -363,62 +381,22 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
             if let container = containers[page] {
                 hostBridge(in: container)
             }
-        } else if let tab = moreTabs.first(where: { $0.page == page }) {
-            // 已在「更多」页面容器中时不重复 push
-            if currentHost !== moreWebViewController || selectedIndex != mainTabs.count {
-                openMorePage(tab)
-            } else {
-                moreWebViewController?.title = tab.title
+        } else if page == "import" {
+            if lastSyncedPage != "import" {
+                pageBeforeImport = lastSyncedPage
             }
+            openImportPage()
         }
+        lastSyncedPage = page
     }
 }
 
-/// 「更多」原生列表：导入/设置，系统表格样式。
-private final class MoreListViewController: UITableViewController {
-    private let sections: [(String, [ScoreInsightRootViewController.Tab])]
-    private let onSelect: (ScoreInsightRootViewController.Tab) -> Void
-
-    init(sections: [(String, [ScoreInsightRootViewController.Tab])],
-         onSelect: @escaping (ScoreInsightRootViewController.Tab) -> Void) {
-        self.sections = sections
-        self.onSelect = onSelect
-        super.init(style: .insetGrouped)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    override func numberOfSections(in tableView: UITableView) -> Int {
-        sections.count
-    }
-
-    override func tableView(_ tableView: UITableView,
-                            titleForHeaderInSection section: Int) -> String? {
-        sections[section].0
-    }
-
-    override func tableView(_ tableView: UITableView,
-                            numberOfRowsInSection section: Int) -> Int {
-        sections[section].1.count
-    }
-
-    override func tableView(_ tableView: UITableView,
-                            cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "more")
-            ?? UITableViewCell(style: .default, reuseIdentifier: "more")
-        let tab = sections[indexPath.section].1[indexPath.row]
-        cell.textLabel?.text = tab.title
-        cell.imageView?.image = UIImage(systemName: tab.symbol)
-        cell.imageView?.tintColor = .systemBlue
-        cell.accessoryType = .disclosureIndicator
-        return cell
-    }
-
-    override func tableView(_ tableView: UITableView,
-                            didSelectRowAt indexPath: IndexPath) {
-        tableView.deselectRow(at: indexPath, animated: true)
-        onSelect(sections[indexPath.section].1[indexPath.row])
+/// 导入页容器：被原生返回弹出时通知外壳恢复原页面。
+private final class PageContainerViewController: UIViewController {
+    var onWillPop: (() -> Void)?
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if isMovingFromParent { onWillPop?() }
     }
 }
 
