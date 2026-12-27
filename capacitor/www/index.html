@@ -239,5 +239,34 @@
         }
       })();
     </script>
+  <script>
+      (function () {
+        "use strict";
+        var root = document.getElementById("modalRoot");
+        function closeSheet() { if (root) root.innerHTML = ""; }
+        function decorate() {
+          if (!root) return;
+          root.querySelectorAll(".modal, .palette").forEach(function (m) {
+            if (m.querySelector(".sheet-close")) return;
+            var b = document.createElement("button");
+            b.className = "sheet-close"; b.type = "button";
+            b.setAttribute("aria-label", "关闭"); b.textContent = "\u2715";
+            b.addEventListener("click", closeSheet);
+            m.appendChild(b);
+          });
+          root.querySelectorAll(".modal-backdrop, .palette-backdrop").forEach(function (bd) {
+            if (bd.dataset.sheetBound) return;
+            bd.dataset.sheetBound = "1";
+            bd.addEventListener("click", function (ev) {
+              if (ev.target === bd) closeSheet();
+            });
+          });
+        }
+        if (root) new MutationObserver(decorate).observe(root, { childList: true, subtree: true });
+        document.addEventListener("click", function (ev) {
+          if (ev.target.closest && ev.target.closest(".nav-item")) closeSheet();
+        }, true);
+      })();
+    </script>
   </body>
 </html>

@@ -426,3 +426,43 @@ img, svg, canvas { max-width: 100%; }
 .settings-cat:nth-child(4)::before, .settings-cat[data-settings-cat="about"]::before { display: none; }
 /* 原生详情页顶部留白，内容不贴导航栏被切 */
 html.native-tabbar #content { padding-top: 16px; }
+
+/* ---- v3.2.0 弹窗类统一 sheet 规则 ----
+   右上角关闭叉、比例适配手机（不盖满、不压标签栏）、内容可滚动、
+   点弹窗外关闭、切换页面自动关闭（index.html 注入逻辑）。 */
+.modal-backdrop, .palette-backdrop {
+  align-items: flex-end !important;
+  justify-content: center !important;
+  padding: 0 !important;
+}
+.modal, .palette {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100dvh - var(--tabbar-h) - var(--safe-bottom) - 72px) !important;
+  margin: 0 10px calc(var(--tabbar-h) + var(--safe-bottom) + 18px);
+  border-radius: 22px !important;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 20px 18px 18px !important;
+}
+.modal::before, .palette::before {
+  content: "";
+  display: block;
+  width: 38px; height: 5px;
+  margin: -8px auto 12px;
+  border-radius: 999px;
+  background: rgb(120 120 128 / 0.4);
+}
+.sheet-close {
+  position: absolute;
+  top: 12px; right: 12px;
+  width: 30px; height: 30px;
+  border: 0; border-radius: 999px;
+  background: rgb(120 120 128 / 0.18);
+  color: var(--secondary);
+  font-size: 15px; font-weight: 700; line-height: 30px;
+  text-align: center; padding: 0;
+  z-index: 5;
+  -webkit-tap-highlight-color: transparent;
+}
