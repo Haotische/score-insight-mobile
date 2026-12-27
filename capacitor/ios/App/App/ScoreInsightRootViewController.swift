@@ -108,7 +108,7 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         vc.title = title
         vc.view.backgroundColor = .systemBackground
         vc.navigationItem.largeTitleDisplayMode = .always
-        addBarButtons(to: vc)
+        addBarButtons(to: vc, brand: true)
         return vc
     }
 
@@ -118,7 +118,7 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         let vc = SettingsListViewController(cats: settingsCats)
         vc.title = "设置"
         vc.navigationItem.largeTitleDisplayMode = .always
-        addBarButtons(to: vc)
+        addBarButtons(to: vc, brand: true)
         vc.onSelect = { [weak self] cat in
             self?.openSettingsDetail(cat: cat)
         }
@@ -189,7 +189,29 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
     /// 变色（未配置棕橙、已就绪绿），导入是蓝色填充胶囊白字。
     /// 两者并排在系统导航栏的玻璃容器里（单层玻璃，不再给 AI
     /// 胶囊套自己的玻璃填充，避免玻璃叠玻璃）。
-    private func addBarButtons(to vc: UIViewController) {
+    private func addBarButtons(to vc: UIViewController, brand: Bool = false) {
+        if brand {
+            // 左上角原图标 +「成绩洞察」文字标识（仅主页面；
+            // 子页面保留系统返回按钮，不冲突）
+            let icon = UIImageView(image: UIImage(named: "BrandIcon"))
+            icon.contentMode = .scaleAspectFit
+            icon.layer.cornerRadius = 6
+            icon.clipsToBounds = true
+            icon.translatesAutoresizingMaskIntoConstraints = false
+            let label = UILabel()
+            label.text = "成绩洞察"
+            label.font = .systemFont(ofSize: 15, weight: .semibold)
+            let brandStack = UIStackView(arrangedSubviews: [icon, label])
+            brandStack.axis = .horizontal
+            brandStack.alignment = .center
+            brandStack.spacing = 7
+            NSLayoutConstraint.activate([
+                icon.widthAnchor.constraint(equalToConstant: 26),
+                icon.heightAnchor.constraint(equalToConstant: 26)
+            ])
+            vc.navigationItem.leftBarButtonItem =
+                UIBarButtonItem(customView: brandStack)
+        }
         let aiButton = makeCapsuleButton(
             title: "AI 未配置", prominent: false,
             action: #selector(aiTapped))

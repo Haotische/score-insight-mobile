@@ -531,3 +531,4 @@ input, select, textarea { font-size: 15px; min-height: 40px; padding: 7px 11px; 
 .settings-cat[data-settings-cat="update"] { border-radius: 26px; }
 .settings-cat[data-settings-cat="update"]::before { display: none; }
 html.native-tabbar .si-about-bottom { display: none !important; }
+#toolbar::before { padding-left: 32px; background: url("../icons/icon-192.png") left center / 26px 26px no-repeat; border-radius: 6px; }
