@@ -282,3 +282,32 @@ html.native-tabbar #content {
   padding-bottom: calc(var(--safe-bottom) + 28px);
 }
 html.native-tabbar #toast { bottom: calc(var(--safe-bottom) + 28px); }
+
+/* ---- v3.0.3 手机 UI 修复 ---- */
+/* 右上角恢复电脑版原样式：文字胶囊（PWA 网页工具栏本就是
+   「AI 未配置」+「+ 导入」两胶囊，这里只保证窄屏不挤压文字） */
+.capsule { white-space: nowrap; flex: none; }
+.toolbar-cluster { flex: none; }
+
+/* 收紧顶部空白：内容顶距与页头下边距收回正常间距 */
+#content {
+  padding-top: calc(60px + var(--safe-top));
+}
+.page-head { margin-bottom: 14px; }
+
+/* 总览页内重复的蓝色「导入成绩」大按钮隐藏（右上角已有导入入口）；
+   空状态的「去导入」和试卷页的导入按钮不在 .page-head 直系内，不受影响 */
+.page-head > .btn.primary[data-go="import"]:not([data-import-cat-link]) {
+  display: none !important;
+}
+
+/* IPA 原生外壳：大标题已由系统导航栏承担，网页内容不再叠加
+   safe-area 顶距（此前 safe-top + 14 与导航栏高度重复计算，
+   造成大标题下大片空白）；空页头整行收起 */
+html.native-tabbar #content {
+  padding-top: 6px;
+}
+html.native-tabbar .page-head { margin-bottom: 10px; }
+html.native-tabbar .page-head:not(:has(> .btn, > .btn-row)) {
+  display: none;
+}

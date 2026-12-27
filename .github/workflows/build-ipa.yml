@@ -13,9 +13,11 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+      - name: Show Xcode version (Liquid Glass needs iOS 26 SDK)
+        run: xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version
       - name: Materialize PNG icons from base64
         run: |
           changed=0
@@ -67,9 +69,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v3.0.2"
+          TAG="v3.0.3"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="$GITHUB_REF_NAME"; fi
           gh release create "$TAG" capacitor/ScoreInsight-unsigned.ipa \
             --title "成绩洞察手机版 $TAG（基于电脑版 v2.1.0 源码）" \
-            --notes "手机版 v3.0.2：图表在手机上正常高度、字号可读；底部导航精简为 5 个入口（总览/图表/分析/试卷/更多），计划/导入/报告/设置收进「更多」，功能都在；IPA 导航换成系统原生组件（系统标签栏液态玻璃、原生导航栏、更多原生列表），不再用网页自绘导航；图标换回电脑版原图标。覆盖安装不清除数据。 未签名 IPA，下载后自签安装，覆盖安装不清除数据。PWA: https://haotische.github.io/score-insight-mobile/" \
+            --notes "手机版 v3.0.3：右上角恢复电脑版原样式（「AI 未配置」状态胶囊 +「+ 导入」主按钮，不再是纯图标）；大标题下空白收紧；底部导航恢复系统液态玻璃悬浮胶囊；总览页去掉与右上角重复的导入按钮。覆盖安装不清除数据。 未签名 IPA，下载后自签安装。PWA: https://haotische.github.io/score-insight-mobile/" \
             || gh release upload "$TAG" capacitor/ScoreInsight-unsigned.ipa --clobber

@@ -47,7 +47,7 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
     private var messageProxy: WeakScriptMessageHandler?
     private var handlerRegistered = false
     private var pendingPage: String?
-    private var aiButtons: [UIBarButtonItem] = []
+    private var aiButtons: [UIButton] = []
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -114,20 +114,56 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         return nav
     }
 
-    /// 原生导航栏按钮，映射电脑版工具栏的全局操作：
-    /// 导入是主操作放 trailing 最外侧，AI 状态次要靠内。
-    /// HIG：工具栏优先用可识别的系统符号而非文字标签。
+    /// 原生导航栏按钮，恢复电脑版工具栏原样式：两个带文字的胶囊，
+    /// 左「AI 未配置/已就绪」状态胶囊，右「+ 导入」主按钮。
+    /// iOS 26 用系统 Liquid Glass 按钮配置，旧系统用半透明胶囊兜底。
     private func addBarButtons(to vc: UIViewController) {
-        let importButton = UIBarButtonItem(
-            image: UIImage(systemName: "plus"), style: .plain,
-            target: self, action: #selector(importTapped))
-        importButton.accessibilityLabel = "导入"
-        let aiButton = UIBarButtonItem(
-            image: UIImage(systemName: "sparkles"), style: .plain,
-            target: self, action: #selector(aiTapped))
-        aiButton.accessibilityLabel = "AI 状态"
+        let aiButton = makeCapsuleButton(
+            title: "AI 未配置", prominent: false,
+            action: #selector(aiTapped))
+        aiButton.accessibilityLabel = "AI 未配置"
         aiButtons.append(aiButton)
-        vc.navigationItem.rightBarButtonItems = [importButton, aiButton]
+        let importButton = makeCapsuleButton(
+            title: "+ 导入", prominent: true,
+            action: #selector(importTapped))
+        importButton.accessibilityLabel = "导入"
+        vc.navigationItem.rightBarButtonItems = [
+            UIBarButtonItem(customView: importButton),
+            UIBarButtonItem(customView: aiButton)
+        ]
+    }
+
+    private func makeCapsuleButton(title: String, prominent: Bool,
+                                   action: Selector) -> UIButton {
+        var config: UIButton.Configuration
+        if #available(iOS 26.0, *) {
+            config = prominent ? .prominentGlass() : .glass()
+        } else {
+            config = .filled()
+            config.background.cornerRadius = 999
+            if !prominent {
+                config.baseBackgroundColor = UIColor.systemGray5
+            }
+        }
+        config.title = title
+        config.cornerStyle = .capsule
+        config.contentInsets = NSDirectionalEdgeInsets(
+            top: 6, leading: 12, bottom: 6, trailing: 12)
+        config.titleTextAttributesTransformer =
+            UIConfigurationTextAttributesTransformer { attrs in
+                var attrs = attrs
+                attrs.font = .systemFont(ofSize: 13, weight: .semibold)
+                return attrs
+            }
+        if prominent {
+            config.baseBackgroundColor = .systemBlue
+            config.baseForegroundColor = .white
+        } else {
+            config.baseForegroundColor = .systemOrange
+        }
+        let button = UIButton(configuration: config)
+        button.addTarget(self, action: action, for: .touchUpInside)
+        return button
     }
 
     @objc private func importTapped() {
@@ -231,8 +267,12 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
                   let page = body["page"] as? String else { return }
             if let aiReady = body["aiReady"] as? Bool {
                 for button in self.aiButtons {
-                    button.tintColor = aiReady ? .systemGreen : .systemOrange
-                    button.accessibilityLabel = aiReady ? "AI 已就绪" : "AI 未配置"
+                    button.configuration?.title =
+                        aiReady ? "AI 已就绪" : "AI 未配置"
+                    button.configuration?.baseForegroundColor =
+                        aiReady ? .systemGreen : .systemOrange
+                    button.accessibilityLabel =
+                        aiReady ? "AI 已就绪" : "AI 未配置"
                 }
             }
             self.syncSelection(toPage: page)

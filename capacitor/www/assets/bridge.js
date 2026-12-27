@@ -10,7 +10,7 @@
   const SUBJECTS = SRC.SUBJECTS, SUBJECT_FULL = SRC.SUBJECT_FULL;
   const MAIN_SUBJECTS = SRC.MAIN_SUBJECTS, FIRST_CHOICE = SRC.FIRST_CHOICE;
   const RESELECT = SRC.RESELECT, COMBO_SUBJECTS = SRC.COMBO_SUBJECTS;
-  const VERSION = "3.0.2"; // 手机版版本（基于电脑版 v2.1.0 源码）
+  const VERSION = "3.0.3"; // 手机版版本（基于电脑版 v2.1.0 源码）
   const DESKTOP_VERSION = "2.1.0";
   const DB_KEY = "score_insight_mobile_db_v3";
 
