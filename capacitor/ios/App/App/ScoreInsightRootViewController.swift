@@ -50,6 +50,20 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
     private var handlerRegistered = false
     private var pendingPage: String?
     private var aiButtons: [UIButton] = []
+    // 设置分类：原生分组列表（照原「更多」页），点行 push 详情。
+    fileprivate struct SettingsCat {
+        let id: String; let title: String; let symbol: String
+    }
+    fileprivate let settingsCats: [SettingsCat] = [
+        SettingsCat(id: "ai", title: "AI", symbol: "sparkles"),
+        SettingsCat(id: "study", title: "学生与学业", symbol: "book"),
+        SettingsCat(id: "appearance", title: "外观",
+                    symbol: "paintpalette"),
+        SettingsCat(id: "system", title: "数据系统",
+                    symbol: "internaldrive")
+    ]
+    private var settingsDetailViewController: PageContainerViewController?
+    private var settingsDetailCat: String?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -58,7 +72,10 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
 
         var controllers: [UIViewController] = []
         for tab in mainTabs {
-            let container = makeContainer(title: tab.title)
+            // 设置页用原生分组列表，不用网页页签/仿列表。
+            let container = tab.page == "settings"
+                ? makeSettingsList()
+                : makeContainer(title: tab.title)
             containers[tab.page] = container
             controllers.append(makeNavigationController(
                 root: container, tab: tab))
@@ -92,6 +109,65 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         vc.navigationItem.largeTitleDisplayMode = .always
         addBarButtons(to: vc)
         return vc
+    }
+
+    /// 设置页原生分组列表：insetGrouped 表格、蓝色图标、
+    /// chevron，点行 push 到对应设置详情（网页内容承载表单）。
+    private func makeSettingsList() -> UIViewController {
+        let vc = SettingsListViewController(cats: settingsCats)
+        vc.title = "设置"
+        vc.navigationItem.largeTitleDisplayMode = .always
+        addBarButtons(to: vc)
+        vc.onSelect = { [weak self] cat in
+            self?.openSettingsDetail(cat: cat)
+        }
+        return vc
+    }
+
+    private func openSettingsDetail(cat: SettingsCat) {
+        guard let nav = selectedViewController as? UINavigationController
+        else { return }
+        let detail: PageContainerViewController
+        if let existing = settingsDetailViewController {
+            detail = existing
+        } else {
+            detail = PageContainerViewController()
+            detail.view.backgroundColor = .systemBackground
+            detail.navigationItem.largeTitleDisplayMode = .never
+            addBarButtons(to: detail)
+            settingsDetailViewController = detail
+        }
+        detail.title = cat.title
+        settingsDetailCat = cat.id
+        hostBridge(in: detail)
+        if nav.topViewController !== detail {
+            nav.pushViewController(detail, animated: true)
+        }
+        navigateWeb(to: "settings")
+        selectSettingsCat(cat.id, attempts: 8)
+    }
+
+    /// 网页设置页切到指定分类（分类列表本身已原生化，
+    /// 网页里只留对应设置内容）。
+    private func selectSettingsCat(_ id: String, attempts: Int) {
+        let script = """
+        (function () {
+          var b = document.querySelector('[data-settings-cat="\(id)"]');
+          if (!b) return false;
+          b.click();
+          var pane = document.querySelector(
+            '[data-settings-pane="\(id)"]');
+          return !!(pane && !pane.hidden);
+        })();
+        """
+        bridgeViewController.webView?.evaluateJavaScript(script) {
+            [weak self] result, _ in
+            if (result as? Bool) != true, attempts > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    self?.selectSettingsCat(id, attempts: attempts - 1)
+                }
+            }
+        }
     }
 
     /// 「分析」页顶部原生分段控件：分析/图表/报告。
@@ -306,7 +382,11 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
                     }
                     self.analysisSegment?.selectedSegmentIndex =
                         self.analysisPages.firstIndex(of: back) ?? 0
-                } else if let container = self.containers[back] {
+                } else if back == "settings",
+                          let detail = self.settingsDetailViewController {
+                    self.hostBridge(in: detail)
+                } else if back != "settings",
+                          let container = self.containers[back] {
                     self.hostBridge(in: container)
                 }
                 self.navigateWeb(to: back)
@@ -336,6 +416,10 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         guard index < mainTabs.count else { return }
         popImportIfNeeded()
         let tab = mainTabs[index]
+        if tab.page == "settings" {
+            // 原生列表页：不承载网页、不改网页当前页。
+            return
+        }
         if let container = containers[tab.page] {
             hostBridge(in: container)
         }
@@ -411,6 +495,24 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
                 hostBridge(in: container)
             }
             analysisSegment?.selectedSegmentIndex = segmentIndex
+        } else if page == "settings" {
+            // 网页内跳转到设置（如点 AI 胶囊）：切到设置标签并
+            // push 原生详情；已在详情页时不重复 push。
+            if let index = mainTabs.firstIndex(
+                where: { $0.page == "settings" }), selectedIndex != index {
+                selectedIndex = index
+            }
+            let nav = selectedViewController as? UINavigationController
+            if nav?.topViewController !== settingsDetailViewController,
+               nav?.topViewController !== importViewController {
+                let cat = settingsCats.first(
+                    where: { $0.id == (settingsDetailCat ?? "ai") })
+                    ?? settingsCats[0]
+                openSettingsDetail(cat: cat)
+            } else if let detail = settingsDetailViewController,
+                      nav?.topViewController === detail {
+                hostBridge(in: detail)
+            }
         } else if let index = mainTabs.firstIndex(where: { $0.page == page }) {
             if selectedIndex != index { selectedIndex = index }
             if let container = containers[page] {
@@ -448,5 +550,50 @@ private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
         didReceive message: WKScriptMessage
     ) {
         handler(message)
+    }
+}
+
+/// 设置分类原生分组列表（insetGrouped）：圆角卡片行、左侧蓝色
+/// 图标、文字、右侧 chevron，与原「更多」页同一套原生样式。
+private final class SettingsListViewController: UITableViewController {
+    private let cats: [ScoreInsightRootViewController.SettingsCat]
+    var onSelect: ((ScoreInsightRootViewController.SettingsCat) -> Void)?
+
+    init(cats: [ScoreInsightRootViewController.SettingsCat]) {
+        self.cats = cats
+        super.init(style: .insetGrouped)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:)") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        tableView.rowHeight = 54
+        tableView.register(UITableViewCell.self,
+                           forCellReuseIdentifier: "settingsCat")
+    }
+    override func tableView(_ tableView: UITableView,
+                            numberOfRowsInSection section: Int) -> Int {
+        cats.count
+    }
+    override func tableView(_ tableView: UITableView,
+                            cellForRowAt indexPath: IndexPath)
+        -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(
+            withIdentifier: "settingsCat", for: indexPath)
+        let cat = cats[indexPath.row]
+        var config = cell.defaultContentConfiguration()
+        config.text = cat.title
+        config.textProperties.font = .systemFont(ofSize: 16)
+        config.image = UIImage(systemName: cat.symbol)
+        config.imageProperties.tintColor = .systemBlue
+        config.imageToTextPadding = 12
+        cell.contentConfiguration = config
+        cell.accessoryType = .disclosureIndicator
+        return cell
+    }
+    override func tableView(_ tableView: UITableView,
+                            didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
+        onSelect?(cats[indexPath.row])
     }
 }

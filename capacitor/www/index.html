@@ -154,6 +154,7 @@
            设置内容（详情态），返回回列表。分析页分段不动。 */
         var settingsDetailCat = null;
         function ensureSettings() {
+          if (window.__SI_IS_NATIVE__) return; // IPA 用原生分组列表
           var page = currentPage();
           if (page !== "settings") { settingsDetailCat = null; return; }
           var layout = document.querySelector(".settings-layout");
