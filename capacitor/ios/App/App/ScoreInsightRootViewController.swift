@@ -25,19 +25,21 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         let symbol: String
     }
 
-    // 底部只留 5 个入口不挤；计划/导入/报告/设置在「更多」原生列表里。
+    // 底部 5 个入口：总览/分析/计划/试卷/更多。「图表」「报告」
+    // 移入「分析」页顶部分段切换；导入/设置在「更多」原生列表里。
     private let mainTabs: [Tab] = [
         Tab(page: "overview", title: "总览", symbol: "house"),
-        Tab(page: "charts", title: "图表", symbol: "chart.bar"),
         Tab(page: "analysis", title: "分析", symbol: "waveform.path.ecg"),
+        Tab(page: "plan", title: "计划", symbol: "checkmark.circle"),
         Tab(page: "papers", title: "试卷", symbol: "doc.text")
     ]
     private let moreTabs: [Tab] = [
-        Tab(page: "plan", title: "计划", symbol: "checkmark.circle"),
         Tab(page: "import", title: "导入", symbol: "square.and.arrow.down"),
-        Tab(page: "reports", title: "报告", symbol: "doc.richtext"),
         Tab(page: "settings", title: "设置", symbol: "gearshape")
     ]
+    // 「分析」页内分段：分析/图表/报告，切换显示对应原页面内容。
+    private let analysisPages = ["analysis", "charts", "reports"]
+    private var analysisSegment: UISegmentedControl?
 
     private let bridgeViewController = CAPBridgeViewController()
     private var containers: [String: UIViewController] = [:]
@@ -61,10 +63,12 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
             controllers.append(makeNavigationController(
                 root: container, tab: tab))
         }
+        if let analysis = containers["analysis"] {
+            addAnalysisSegment(to: analysis)
+        }
         let moreList = MoreListViewController(sections: [
-            ("学习", [moreTabs[0]]),
-            ("数据", [moreTabs[1], moreTabs[2]]),
-            ("系统", [moreTabs[3]])
+            ("数据", [moreTabs[0]]),
+            ("系统", [moreTabs[1]])
         ]) { [weak self] tab in
             self?.openMorePage(tab)
         }
@@ -98,6 +102,34 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         vc.navigationItem.largeTitleDisplayMode = .always
         addBarButtons(to: vc)
         return vc
+    }
+
+    /// 「分析」页顶部原生分段控件：分析/图表/报告。
+    /// 网页视图顶边钉在分段控件下方（见 hostBridge），不重叠。
+    private func addAnalysisSegment(to vc: UIViewController) {
+        let segment = UISegmentedControl(items: ["分析", "图表", "报告"])
+        segment.selectedSegmentIndex = 0
+        segment.translatesAutoresizingMaskIntoConstraints = false
+        segment.addTarget(self, action: #selector(analysisSegmentChanged),
+                          for: .valueChanged)
+        vc.view.addSubview(segment)
+        NSLayoutConstraint.activate([
+            segment.leadingAnchor.constraint(
+                equalTo: vc.view.leadingAnchor, constant: 16),
+            segment.trailingAnchor.constraint(
+                equalTo: vc.view.trailingAnchor, constant: -16),
+            segment.topAnchor.constraint(
+                equalTo: vc.view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            segment.heightAnchor.constraint(equalToConstant: 32)
+        ])
+        analysisSegment = segment
+    }
+
+    @objc private func analysisSegmentChanged() {
+        guard let segment = analysisSegment,
+              analysisPages.indices.contains(segment.selectedSegmentIndex)
+        else { return }
+        navigateWeb(to: analysisPages[segment.selectedSegmentIndex])
     }
 
     private func makeNavigationController(root: UIViewController, tab: Tab) -> UINavigationController {
@@ -204,12 +236,23 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         host.view.addSubview(bridgeViewController.view)
         // 网页顶边钉在安全区顶边（导航栏含大标题的下方），静止时
         // 内容不与大标题/右上角胶囊重叠，也不用 CSS 猜导航栏高度。
+        // 「分析」页还要让出顶部分段控件的高度。
         // 底部仍延伸到屏幕底边，内容从液态玻璃标签栏下方穿过。
+        let topAnchor: NSLayoutYAxisAnchor
+        let topConstant: CGFloat
+        if host === containers["analysis"], let segment = analysisSegment {
+            host.view.bringSubviewToFront(segment)
+            topAnchor = segment.bottomAnchor
+            topConstant = 8
+        } else {
+            topAnchor = host.view.safeAreaLayoutGuide.topAnchor
+            topConstant = 0
+        }
         NSLayoutConstraint.activate([
             bridgeViewController.view.leadingAnchor.constraint(equalTo: host.view.leadingAnchor),
             bridgeViewController.view.trailingAnchor.constraint(equalTo: host.view.trailingAnchor),
             bridgeViewController.view.topAnchor.constraint(
-                equalTo: host.view.safeAreaLayoutGuide.topAnchor),
+                equalTo: topAnchor, constant: topConstant),
             bridgeViewController.view.bottomAnchor.constraint(equalTo: host.view.bottomAnchor)
         ])
         bridgeViewController.didMove(toParent: host)
@@ -244,7 +287,12 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         if let container = containers[tab.page] {
             hostBridge(in: container)
         }
-        navigateWeb(to: tab.page)
+        if tab.page == "analysis", let segment = analysisSegment,
+           analysisPages.indices.contains(segment.selectedSegmentIndex) {
+            navigateWeb(to: analysisPages[segment.selectedSegmentIndex])
+        } else {
+            navigateWeb(to: tab.page)
+        }
     }
 
     // MARK: - Web bridge
@@ -300,7 +348,17 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
 
     /// 网页内部跳转时同步原生选中态与宿主容器。
     private func syncSelection(toPage page: String) {
-        if let index = mainTabs.firstIndex(where: { $0.page == page }) {
+        if let segmentIndex = analysisPages.firstIndex(of: page) {
+            // 图表/报告已移入「分析」：选中分析标签并同步分段。
+            if let index = mainTabs.firstIndex(where: { $0.page == "analysis" }),
+               selectedIndex != index {
+                selectedIndex = index
+            }
+            if let container = containers["analysis"] {
+                hostBridge(in: container)
+            }
+            analysisSegment?.selectedSegmentIndex = segmentIndex
+        } else if let index = mainTabs.firstIndex(where: { $0.page == page }) {
             if selectedIndex != index { selectedIndex = index }
             if let container = containers[page] {
                 hostBridge(in: container)
@@ -316,7 +374,7 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
     }
 }
 
-/// 「更多」原生列表：计划/导入/报告/设置，系统表格样式。
+/// 「更多」原生列表：导入/设置，系统表格样式。
 private final class MoreListViewController: UITableViewController {
     private let sections: [(String, [ScoreInsightRootViewController.Tab])]
     private let onSelect: (ScoreInsightRootViewController.Tab) -> Void

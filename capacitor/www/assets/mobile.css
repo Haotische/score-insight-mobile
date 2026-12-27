@@ -221,9 +221,10 @@ body[data-theme="dark"] #toolbar {
 .toolbar-cluster { height: 38px; padding: 0 5px; }
 .capsule { height: 30px; font-size: 13px; padding: 0 12px; }
 
-/* 底部导航只留 5 个入口（总览/图表/分析/试卷/更多），
-   计划/导入/报告/设置收进「更多」面板，功能都在、不挤 */
-#sidebarNav .nav-item[data-page="plan"],
+/* 底部导航 5 个入口（总览/分析/计划/试卷/更多）；
+   图表/报告移入「分析」页分段，导入/设置收进「更多」面板，
+   功能都在、不挤（v3.0.5；原入口按钮仍在 DOM 中供转发点击） */
+#sidebarNav .nav-item[data-page="charts"],
 #sidebarNav .nav-item[data-page="import"],
 #sidebarNav .nav-item[data-page="reports"],
 #sidebarNav .nav-item[data-page="settings"] { display: none !important; }
@@ -326,3 +327,29 @@ html.native-tabbar .tabs { max-width: 100%; }
 .capsule { height: 30px; font-size: 12px; padding: 0 13px; }
 .capsule.primary-action { padding: 0 16px; }
 .toolbar-cluster { height: 40px; padding: 0 8px; }
+
+/* ---- v3.0.5 导航重组 ---- */
+/* 「分析」页顶部分段切换（PWA 网页模拟 iOS 分段控件；
+   IPA 用原生 UISegmentedControl，网页版不注入） */
+.si-segment {
+  display: flex; gap: 2px;
+  margin: 0 0 14px; padding: 2px;
+  border-radius: 10px;
+  background: rgb(120 120 128 / 0.16);
+}
+.si-segment button {
+  flex: 1 1 0; min-height: 32px;
+  border: 0; border-radius: 8px; background: transparent;
+  color: var(--text, var(--ink));
+  font: 600 14px/20px var(--font-text);
+  -webkit-tap-highlight-color: transparent;
+}
+.si-segment button.selected {
+  background: rgb(255 255 255 / 0.95);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.14), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+}
+body[data-theme="dark"] .si-segment button.selected {
+  background: rgb(99 99 102 / 0.95);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.45), 0 0 0 0.5px rgb(255 255 255 / 0.08);
+}
+html.native-tabbar .si-segment { display: none !important; }
