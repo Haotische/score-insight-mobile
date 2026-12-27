@@ -871,29 +871,16 @@ final class ExamDetailVC: ListVC {
 
 // MARK: - 分析 / 图表 / 报告
 final class AnalysisVC: ListVC {
-    var segment = 0
-    init() { super.init(title: "分析") }
-    required init?(coder: NSCoder) { fatalError("init(coder:)") }
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        let seg = UISegmentedControl(items: ["分析", "图表", "报告"])
-        seg.selectedSegmentIndex = 0
-        seg.addAction(UIAction { [weak self] _ in
-            self?.segment = seg.selectedSegmentIndex; self?.rebuild()
-        }, for: .valueChanged)
-        // 分段放表头而非导航栏 titleView，避免与大标题/转场残留重叠
-        let header = UIView(frame: CGRect(x: 0, y: 0, width: view.bounds.width, height: 48))
-        seg.translatesAutoresizingMaskIntoConstraints = false
-        header.addSubview(seg)
-        NSLayoutConstraint.activate([
-            seg.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
-            seg.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -16),
-            seg.topAnchor.constraint(equalTo: header.topAnchor, constant: 8),
-            seg.heightAnchor.constraint(equalToConstant: 32)])
-        tableView.tableHeaderView = header
+    // 0=分析主页（图表/报告为页面内列表入口，点行 push）；1=图表；2=报告
+    // 不做电脑版顶部子导航分段（用户定版）
+    var mode = 0
+    init(mode: Int = 0) {
+        self.mode = mode
+        super.init(title: mode == 1 ? "图表" : (mode == 2 ? "报告" : "分析"))
     }
+    required init?(coder: NSCoder) { fatalError("init(coder:)") }
     override func rebuild() {
-        switch segment {
+        switch mode {
         case 1: buildCharts()
         case 2: buildReports()
         default: buildAnalysis()
@@ -929,6 +916,12 @@ final class AnalysisVC: ListVC {
             return
         }
         var secs: [Section] = []
+        secs.append(Section(items: [
+            Item(title: "图表", symbol: "chart.line.uptrend.xyaxis", accessory: .disclosureIndicator,
+                 action: { [weak self] in self?.navigationController?.pushViewController(AnalysisVC(mode: 1), animated: true) }),
+            Item(title: "报告", symbol: "doc.text", accessory: .disclosureIndicator,
+                 action: { [weak self] in self?.navigationController?.pushViewController(AnalysisVC(mode: 2), animated: true) }),
+        ]))
         secs.append(Section(title: "最近考试 · \(latest.name)", items: [
             Item(title: "得分率", value: latest.rate.map { String(format: "%.1f%%", $0) } ?? "—", symbol: "percent"),
             Item(title: "年级排名", value: latest.gradeRank.map { "\($0)" + (intv(latest.result["grade_count"]).map { " / \($0)" } ?? "") } ?? "—", symbol: "list.number"),

@@ -109,7 +109,7 @@
           { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
 
         /* 手机版导航（定版）：底部总览/分析/计划/试卷/设置；图表/报告
-           移入「分析」页顶部分段切换；导入靠右上角「+ 导入」胶囊与
+           为「分析」页内列表入口；导入靠右上角「+ 导入」胶囊与
            页内入口（原入口按钮仍在 DOM 中，点击转发，路由不变）。
            IPA 用原生栏与原生分段控件，不注入网页版。 */
         var analysisPages = ["analysis", "charts", "reports"];
@@ -123,35 +123,32 @@
           var page = currentPage();
           var content = document.getElementById("content");
           if (!content) return;
-          var existing = content.querySelector(".si-segment");
+          var existing = content.querySelector(".si-entry-list");
           if (analysisPages.indexOf(page) < 0) {
             if (existing) existing.remove();
             return;
           }
-          if (!existing) {
-            existing = document.createElement("div");
-            existing.className = "si-segment";
-            existing.setAttribute("role", "tablist");
-            analysisPages.forEach(function (p) {
-              var b = document.createElement("button");
-              b.type = "button";
-              b.dataset.seg = p;
-              b.textContent = analysisLabels[p];
-              b.addEventListener("click", function () {
-                var target = document.querySelector(
-                  '.nav-item[data-page="' + p + '"]');
-                if (target) target.click();
-              });
-              existing.appendChild(b);
+          if (existing && existing.dataset.page === page) return;
+          if (existing) existing.remove();
+          existing = document.createElement("div");
+          existing.className = "si-entry-list";
+          existing.dataset.page = page;
+          function row(label, targetPage) {
+            var b = document.createElement("button");
+            b.type = "button"; b.className = "si-entry-row";
+            b.innerHTML = "<span>" + label + "</span><span class=\"chev\">\u203a</span>";
+            b.addEventListener("click", function () {
+              var target = document.querySelector('.nav-item[data-page="' + targetPage + '"]');
+              if (target) target.click();
             });
-            content.insertBefore(existing, content.firstChild);
+            existing.appendChild(b);
           }
-          existing.querySelectorAll("button").forEach(function (b) {
-            b.classList.toggle("selected", b.dataset.seg === page);
-          });
+          if (page === "analysis") { row("图表", "charts"); row("报告", "reports"); }
+          else { row("返回分析", "analysis"); }
+          content.insertBefore(existing, content.firstChild);
         }
         /* 设置页分组列表：分类做成 iOS 列表行，点行进入对应
-           设置内容（详情态），返回回列表。分析页分段不动。 */
+           设置内容（详情态），返回回列表。 */
         var settingsDetailCat = null;
         function ensureSettings() {
           if (window.__SI_IS_NATIVE__) return; // IPA 用原生分组列表

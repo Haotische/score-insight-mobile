@@ -466,3 +466,14 @@ html.native-tabbar #content { padding-top: 16px; }
   z-index: 5;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* ---- v3.2.1 分析页列表入口（取消顶部子导航分段） ---- */
+.si-entry-list { margin: 0 0 14px; border-radius: 14px; overflow: hidden;
+  background: rgb(120 120 128 / 0.14); }
+.si-entry-row { display: flex; justify-content: space-between; align-items: center;
+  width: 100%; min-height: 48px; padding: 0 16px; border: 0;
+  background: transparent; color: var(--text, var(--ink));
+  font: 400 16px/22px var(--font-text); text-align: left;
+  -webkit-tap-highlight-color: transparent; }
+.si-entry-row + .si-entry-row { border-top: 0.5px solid rgb(120 120 128 / 0.35); }
+.si-entry-row .chev { color: rgb(120 120 128 / 0.8); font-size: 20px; }
