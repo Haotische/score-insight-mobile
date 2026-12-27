@@ -876,7 +876,16 @@ final class AnalysisVC: ListVC {
         seg.addAction(UIAction { [weak self] _ in
             self?.segment = seg.selectedSegmentIndex; self?.rebuild()
         }, for: .valueChanged)
-        navigationItem.titleView = seg
+        // 分段放表头而非导航栏 titleView，避免与大标题/转场残留重叠
+        let header = UIView(frame: CGRect(x: 0, y: 0, width: view.bounds.width, height: 48))
+        seg.translatesAutoresizingMaskIntoConstraints = false
+        header.addSubview(seg)
+        NSLayoutConstraint.activate([
+            seg.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
+            seg.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -16),
+            seg.topAnchor.constraint(equalTo: header.topAnchor, constant: 8),
+            seg.heightAnchor.constraint(equalToConstant: 32)])
+        tableView.tableHeaderView = header
     }
     override func rebuild() {
         switch segment {
