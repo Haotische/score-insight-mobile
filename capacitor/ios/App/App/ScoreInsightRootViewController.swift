@@ -10,6 +10,14 @@ import Capacitor
 /// - 「更多」：原生 UITableView 列表，点选后原生 push 到对应页面。
 /// 网页层仍是电脑版前端原样复用，只承载页面内容；PWA 没有原生层，
 /// 继续使用 mobile.css 的 CSS 液态玻璃模拟。
+///
+/// 与电脑版原 UI 逻辑的映射（desktop/web_app）：
+/// - 电脑版是 macOS 结构：悬浮玻璃侧边栏 source list（分组 学习/数据/系统）
+///   + 悬浮玻璃工具栏（全局 AI 状态 + 导入主操作）+ 内容页 page-head。
+/// - 手机版按 HIG 换成 iOS 结构：侧边栏分组 -> 底部标签栏（学习组核心
+///   4 页）+「更多」原生列表（保留原分组 section）；工具栏 -> 导航栏
+///   trailing（AI 状态次要、导入主操作）；page-head 标题 -> 导航栏大标题，
+///   页内操作留在内容区。玻璃只在导航层，内容层保持实底。
 final class ScoreInsightRootViewController: UITabBarController, UITabBarControllerDelegate {
     fileprivate struct Tab {
         let page: String
@@ -53,7 +61,11 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
             controllers.append(makeNavigationController(
                 root: container, tab: tab))
         }
-        let moreList = MoreListViewController(tabs: moreTabs) { [weak self] tab in
+        let moreList = MoreListViewController(sections: [
+            ("学习", [moreTabs[0]]),
+            ("数据", [moreTabs[1], moreTabs[2]]),
+            ("系统", [moreTabs[3]])
+        ]) { [weak self] tab in
             self?.openMorePage(tab)
         }
         moreList.title = "更多"
@@ -102,13 +114,18 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         return nav
     }
 
-    /// 原生导航栏按钮：AI 状态 + 导入，替代网页自绘胶囊。
+    /// 原生导航栏按钮，映射电脑版工具栏的全局操作：
+    /// 导入是主操作放 trailing 最外侧，AI 状态次要靠内。
+    /// HIG：工具栏优先用可识别的系统符号而非文字标签。
     private func addBarButtons(to vc: UIViewController) {
         let importButton = UIBarButtonItem(
-            title: "导入", style: .plain, target: self, action: #selector(importTapped))
-        importButton.image = UIImage(systemName: "plus")
+            image: UIImage(systemName: "plus"), style: .plain,
+            target: self, action: #selector(importTapped))
+        importButton.accessibilityLabel = "导入"
         let aiButton = UIBarButtonItem(
-            title: "AI", style: .plain, target: self, action: #selector(aiTapped))
+            image: UIImage(systemName: "sparkles"), style: .plain,
+            target: self, action: #selector(aiTapped))
+        aiButton.accessibilityLabel = "AI 状态"
         aiButtons.append(aiButton)
         vc.navigationItem.rightBarButtonItems = [importButton, aiButton]
     }
@@ -214,8 +231,8 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
                   let page = body["page"] as? String else { return }
             if let aiReady = body["aiReady"] as? Bool {
                 for button in self.aiButtons {
-                    button.title = aiReady ? "AI 已就绪" : "AI 未配置"
                     button.tintColor = aiReady ? .systemGreen : .systemOrange
+                    button.accessibilityLabel = aiReady ? "AI 已就绪" : "AI 未配置"
                 }
             }
             self.syncSelection(toPage: page)
@@ -245,12 +262,12 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
 
 /// 「更多」原生列表：计划/导入/报告/设置，系统表格样式。
 private final class MoreListViewController: UITableViewController {
-    private let tabs: [ScoreInsightRootViewController.Tab]
+    private let sections: [(String, [ScoreInsightRootViewController.Tab])]
     private let onSelect: (ScoreInsightRootViewController.Tab) -> Void
 
-    init(tabs: [ScoreInsightRootViewController.Tab],
+    init(sections: [(String, [ScoreInsightRootViewController.Tab])],
          onSelect: @escaping (ScoreInsightRootViewController.Tab) -> Void) {
-        self.tabs = tabs
+        self.sections = sections
         self.onSelect = onSelect
         super.init(style: .insetGrouped)
     }
@@ -258,16 +275,25 @@ private final class MoreListViewController: UITableViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    override func numberOfSections(in tableView: UITableView) -> Int {
+        sections.count
+    }
+
+    override func tableView(_ tableView: UITableView,
+                            titleForHeaderInSection section: Int) -> String? {
+        sections[section].0
+    }
+
     override func tableView(_ tableView: UITableView,
                             numberOfRowsInSection section: Int) -> Int {
-        tabs.count
+        sections[section].1.count
     }
 
     override func tableView(_ tableView: UITableView,
                             cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "more")
             ?? UITableViewCell(style: .default, reuseIdentifier: "more")
-        let tab = tabs[indexPath.row]
+        let tab = sections[indexPath.section].1[indexPath.row]
         var config = cell.defaultContentConfiguration()
         config.text = tab.title
         config.image = UIImage(systemName: tab.symbol)
@@ -279,7 +305,7 @@ private final class MoreListViewController: UITableViewController {
     override func tableView(_ tableView: UITableView,
                             didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        onSelect(tabs[indexPath.row])
+        onSelect(sections[indexPath.section].1[indexPath.row])
     }
 }
 
