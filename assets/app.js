@@ -23,6 +23,8 @@
     catAi: '<path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z" stroke-width="1.6"/><path d="M18.6 15.8l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8z" stroke-width="1.4"/>',
     catStudy: '<path d="M12 6.2C10.2 4.8 7.6 4.2 4.5 4.6v14c3.1-.4 5.7.2 7.5 1.6 1.8-1.4 4.4-2 7.5-1.6v-14c-3.1-.4-5.7.2-7.5 1.6zM12 6.2v14" stroke-width="1.6"/>',
     catAppearance: '<circle cx="12" cy="12" r="8.3" stroke-width="1.6"/><circle cx="8.6" cy="9.6" r="1.15" fill="currentColor" stroke="none"/><circle cx="12.4" cy="7.8" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.7" cy="10.6" r="1.15" fill="currentColor" stroke="none"/><path d="M12 20.3c-.6-1.7.4-2.6 1.9-2.9 1.8-.3 3.2-1.3 3.4-3" stroke-width="1.6"/>',
+    catUpdate: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4h-4" stroke-width="1.8"/>',
+    catAbout: '<circle cx="12" cy="12" r="9" stroke-width="1.6"/><path d="M12 11v5M12 8h.01" stroke-width="2"/>',
     catSystem: '<rect x="4" y="5" width="16" height="6.4" rx="1.8" stroke-width="1.6"/><rect x="4" y="13.6" width="16" height="6.4" rx="1.8" stroke-width="1.6"/><path d="M7.4 8.2h.01M7.4 16.8h.01" stroke-width="2.2"/>',
   };
   function icon(page) {
@@ -2577,10 +2579,12 @@
       { id: "study", icon: "catStudy", label: t("settings_cat_study") },
       { id: "appearance", icon: "catAppearance", label: t("settings_cat_appearance") },
       { id: "system", icon: "catSystem", label: t("settings_cat_system") },
+      { id: "update", icon: "catUpdate", label: t("software_update") },
+      { id: "about", icon: "catAbout", label: t("about") },
     ];
     const activeCat = SETTINGS_CATS.some(c => c.id === App.settingsCat)
       ? App.settingsCat : "ai";
-    const panes = { ai: "", study: "", appearance: "", system: "" };
+    const panes = { ai: "", study: "", appearance: "", system: "", update: "", about: "" };
     const paneOpen = (cat) => '<div class="section" data-settings-pane="' + cat + '"' +
       (cat === activeCat ? "" : " hidden") + ">";
     // AI
@@ -2769,7 +2773,7 @@
       '<button class="btn danger" id="clearAll">' + esc(t("clear_all")) + "</button>" +
       "</div></div></div>";
     // updates
-    panes.system += paneOpen("system") + sectionHead(t("software_update")) + '<div class="card">' +
+    panes.update += paneOpen("update") + sectionHead(t("software_update")) + '<div class="card">' +
       '<div class="hint-text" style="margin-bottom:8px">' + esc(t("current_version")) +
       " " + esc(s.version) + " · " + esc(t("developer")) + " Haotische</div>" +
       '<div class="form-row"><label>' + esc(t("update_server_url")) +
@@ -2813,7 +2817,7 @@
       'transition:width .3s"></div></div>' : "") +
       "</div></div>";
     // about
-    panes.system += paneOpen("system") + sectionHead(t("about")) + '<div class="card">' +
+    panes.about += paneOpen("about") + sectionHead(t("about")) + '<div class="card">' +
       '<div class="row"><span>' + esc(t("developer")) +
       '</span><span class="spacer" style="flex:1"></span><span>Haotische</span></div>' +
       '<div class="row"><span>' + esc(t("current_version")) +
@@ -2829,7 +2833,7 @@
         (cat.id === activeCat ? "true" : "false") + '">' + icon(cat.icon) +
         '<span class="settings-cat-label">' + esc(cat.label) + "</span></button>"
       ).join("") + '</nav><div class="settings-panes">' +
-      panes.ai + panes.study + panes.appearance + panes.system +
+      panes.ai + panes.study + panes.appearance + panes.system + panes.update + panes.about +
       "</div></div>";
     return html;
   }

@@ -60,7 +60,12 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         SettingsCat(id: "appearance", title: "外观",
                     symbol: "paintpalette"),
         SettingsCat(id: "system", title: "数据系统",
-                    symbol: "internaldrive")
+                    symbol: "internaldrive"),
+        // 软件更新/关于挪到设置页最底部（独立分组）
+        SettingsCat(id: "update", title: "软件更新",
+                    symbol: "arrow.triangle.2.circlepath"),
+        SettingsCat(id: "about", title: "关于",
+                    symbol: "info.circle")
     ]
     private var settingsDetailViewController: PageContainerViewController?
     private var settingsDetailCat: String?
@@ -571,16 +576,20 @@ private final class SettingsListViewController: UITableViewController {
         tableView.register(UITableViewCell.self,
                            forCellReuseIdentifier: "settingsCat")
     }
+    override func numberOfSections(in tableView: UITableView) -> Int { 2 }
     override func tableView(_ tableView: UITableView,
                             numberOfRowsInSection section: Int) -> Int {
-        cats.count
+        section == 0 ? min(4, cats.count) : max(0, cats.count - 4)
+    }
+    private func cat(at indexPath: IndexPath) -> ScoreInsightRootViewController.SettingsCat {
+        cats[indexPath.section == 0 ? indexPath.row : 4 + indexPath.row]
     }
     override func tableView(_ tableView: UITableView,
                             cellForRowAt indexPath: IndexPath)
         -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(
             withIdentifier: "settingsCat", for: indexPath)
-        let cat = cats[indexPath.row]
+        let cat = cat(at: indexPath)
         var config = cell.defaultContentConfiguration()
         config.text = cat.title
         config.textProperties.font = .systemFont(ofSize: 16)
@@ -594,6 +603,6 @@ private final class SettingsListViewController: UITableViewController {
     override func tableView(_ tableView: UITableView,
                             didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        onSelect?(cats[indexPath.row])
+        onSelect?(cat(at: indexPath))
     }
 }

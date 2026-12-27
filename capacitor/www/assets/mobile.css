@@ -385,3 +385,44 @@ body[data-theme="dark"] .settings-cat.selected { background: transparent; }
 /* IPA 设置：分类列表与返回都是原生组件，网页只留设置内容 */
 html.native-tabbar .settings-cats,
 html.native-tabbar .si-settings-back { display: none !important; }
+
+/* ---- v3.1.0 手机比例重排（各模块适配手机屏宽） ---- */
+/* 表单行：标签在上、控件全宽在下，不再电脑版左右窄宽比例 */
+.form-row { flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 0; }
+.form-row > label { width: auto; font-size: 15px; }
+.form-row .control { width: 100%; }
+input[type="text"], input[type="password"], input[type="number"],
+input[type="date"], input[type="search"], select, textarea {
+  min-height: 44px; border-radius: 10px; padding: 8px 12px; box-sizing: border-box;
+}
+textarea { min-height: 88px; }
+.btn { min-height: 44px; padding: 8px 18px; border-radius: 999px; }
+.btn.small { min-height: 38px; }
+.btn-row { gap: 10px; }
+.btn-row .btn { flex: 1 1 auto; justify-content: center; }
+/* 主色调色块：5 列等分网格完整显示，不溢出右边缘 */
+.swatches { grid-template-columns: repeat(5, 1fr); gap: 8px; width: 100%; }
+.swatch { min-width: 0; padding: 6px 0; }
+.swatch .chip { width: 40px; height: 40px; }
+/* 开关行保持左右排（标签左、开关右），触控区放大 */
+.form-row:has(> .control input[type="checkbox"]) {
+  flex-direction: row; align-items: center; justify-content: space-between;
+}
+.form-row:has(> .control input[type="checkbox"]) .control { width: auto; flex: none; }
+input[type="checkbox"] { width: 51px; height: 31px; accent-color: #34c759; }
+/* 卡片/区块/表格不横向溢出 */
+.card, .section, #content { max-width: 100%; box-sizing: border-box; }
+.table-wrap { overflow-x: auto; max-width: 100%; }
+img, svg, canvas { max-width: 100%; }
+.row { flex-wrap: wrap; gap: 8px; }
+/* 设置列表底部组（软件更新/关于）与上方分组拉开 */
+.settings-cat[data-settings-cat="update"] { margin-top: 28px; }
+.settings-cats { background: transparent; padding: 0; overflow: visible; }
+.settings-cat { background: var(--group-fill); }
+.settings-cat:first-child { border-radius: 26px 26px 0 0; }
+.settings-cat:nth-child(4) { border-radius: 0 0 26px 26px; }
+.settings-cat[data-settings-cat="update"] { border-radius: 26px 26px 0 0; }
+.settings-cat[data-settings-cat="about"] { border-radius: 0 0 26px 26px; }
+.settings-cat:nth-child(4)::before, .settings-cat[data-settings-cat="about"]::before { display: none; }
+/* 原生详情页顶部留白，内容不贴导航栏被切 */
+html.native-tabbar #content { padding-top: 16px; }
