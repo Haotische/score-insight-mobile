@@ -1,8 +1,7 @@
 name: Build unsigned IPA
 
-# 手机版 v3.2.1 起 IPA 为全原生 iOS 应用（无 Capacitor、无网页界面资源；
-# 隐藏 WebView 仅作旧版 localStorage 数据迁移桥）。
 # 推 main 自动云编译未签名 IPA 并发布到 Releases；也可手动 Run 或打 v* tag。
+# 二进制图标以 .b64 文本入库，本 workflow 还原为 PNG 并回提交（[skip ci] 防循环）。
 on:
   workflow_dispatch:
   push:
@@ -35,40 +34,44 @@ jobs:
           git add -A -- "*.png"
           git commit -m "Materialize PNG icons [skip ci]" || true
           git push || true
-      - name: Build unsigned .app (all-native, no Capacitor)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        working-directory: capacitor
+        run: npm install
+      - name: Sync iOS platform
+        working-directory: capacitor
         run: |
-          cd capacitor/ios/App
-          xcodebuild -project App.xcodeproj -scheme App \
+          if [ ! -d ios ]; then npx cap add ios; fi
+          npx cap sync ios
+      - name: Build unsigned .app
+        working-directory: capacitor
+        run: |
+          cd ios/App
+          xcodebuild -workspace App.xcworkspace -scheme App \
             -configuration Release -sdk iphoneos \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             build
-      - name: Verify no web UI resources in app bundle
-        run: |
-          APP=$(find capacitor/ios/App/build -name "App.app" -type d | head -1)
-          echo "App: $APP"
-          find "$APP" -type f | sort
-          if find "$APP" \( -name "*.html" -o -name "*.js" -o -name "*.css" -o -name "public" -o -name "capacitor.config.json" \) | grep .; then
-            echo "ERROR: web UI resources found in IPA" >&2; exit 1
-          fi
-          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
       - name: Package IPA
+        working-directory: capacitor
         run: |
-          APP=$(find capacitor/ios/App/build -name "App.app" -type d | head -1)
+          APP=$(find ios/App/build -name "App.app" -type d | head -1)
           mkdir -p Payload
           cp -R "$APP" Payload/
           zip -r ScoreInsight-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
           name: ScoreInsight-unsigned-ipa
-          path: ScoreInsight-unsigned.ipa
+          path: capacitor/ScoreInsight-unsigned.ipa
       - name: Publish IPA to Releases
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v3.2.1"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="$GITHUB_REF_NAME"; fi
-          gh release create "$TAG" ScoreInsight-unsigned.ipa \
-            --title "成绩洞察手机版 ${TAG}（基于电脑版 v2.1.0）" \
-            --notes "手机版 v3.2.1：修复分析页得分率、年级排名、班级排名等数值不显示的问题，各页数值完整呈现；分析页取消顶部子导航，图表和报告改为页面内列表入口；覆盖安装数据保留。未签名 IPA，下载后自签安装。PWA: https://haotische.github.io/score-insight-mobile/" \
-            || gh release upload "$TAG" ScoreInsight-unsigned.ipa --clobber
+          gh release create "$TAG" capacitor/ScoreInsight-unsigned.ipa \
+            --title "成绩洞察手机版 $TAG（基于电脑版 v2.1.0 源码）" \
+            --notes "手机版 v3.2.1：内容呈现恢复原版卡片与模块，数值完整显示；分析页取消顶部子导航，图表和报告改为页面内列表入口；弹窗右上角有关闭叉，点弹窗外或切换页面自动关闭；覆盖安装数据保留。未签名 IPA，下载后自签安装。PWA: https://haotische.github.io/score-insight-mobile/" \
+            || gh release upload "$TAG" capacitor/ScoreInsight-unsigned.ipa --clobber
