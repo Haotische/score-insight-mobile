@@ -68,10 +68,10 @@ def main():
         signing = """
     signingConfigs {
         release {
-            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
-            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            keyAlias System.getenv("ANDROID_KEY_ALIAS")
-            keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            storeFile file(findProperty("siKeystorePath") ?: System.getenv("ANDROID_KEYSTORE_PATH"))
+            storePassword findProperty("siKeystorePassword") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias findProperty("siKeyAlias") ?: System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword findProperty("siKeyPassword") ?: System.getenv("ANDROID_KEY_PASSWORD")
             storeType "PKCS12"
         }
     }

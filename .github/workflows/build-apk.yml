@@ -51,7 +51,13 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --stacktrace
+        run: |
+          echo "keystore_path_len=${#ANDROID_KEYSTORE_PATH} password_len=${#ANDROID_KEYSTORE_PASSWORD} alias_len=${#ANDROID_KEY_ALIAS}"
+          ./gradlew assembleRelease --stacktrace \
+            -PsiKeystorePath="$ANDROID_KEYSTORE_PATH" \
+            -PsiKeystorePassword="$ANDROID_KEYSTORE_PASSWORD" \
+            -PsiKeyAlias="$ANDROID_KEY_ALIAS" \
+            -PsiKeyPassword="$ANDROID_KEY_PASSWORD"
       - name: Verify APK signature and package
         run: |
           APK=$(find capacitor/android/app/build/outputs/apk/release -name "*.apk" | head -1)
