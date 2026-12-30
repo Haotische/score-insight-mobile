@@ -21,6 +21,13 @@
   let keychainKey = null;      // 钥匙串里的 Key（内存缓存）
   let keychainReady = false;   // 钥匙串读写已确认可用
   function keychainCall(action, value) {
+    // 安卓版：原生桥走 Android Keystore 加密存储
+    const android = window.ScoreInsightAndroid;
+    if (IS_NATIVE && android && android.keychain) {
+      try {
+        return Promise.resolve(android.keychain(action, value || ""));
+      } catch (e) { return Promise.reject(e); }
+    }
     const handler = window.webkit && window.webkit.messageHandlers &&
       window.webkit.messageHandlers.scoreInsightKeychain;
     if (!IS_NATIVE || !handler) return Promise.reject(new Error("no keychain"));
@@ -2829,6 +2836,18 @@
     return file;
   }
   function downloadBlob(blob, filename) {
+    // 安卓 WebView 不处理 blob 下载：转原生保存到下载文件夹
+    const android = window.ScoreInsightAndroid;
+    if (android && android.saveDownload) {
+      blob.arrayBuffer().then((buf) => {
+        const bytes = new Uint8Array(buf);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 32768)
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+        android.saveDownload(filename, btoa(bin), blob.type || "");
+      }).catch(() => { /* 保存失败由原生提示 */ });
+      return filename;
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = filename;

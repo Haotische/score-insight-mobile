@@ -676,3 +676,28 @@ body.si-onboarding #content {
 }
 .chart-card .legend .sw { width: 8px; height: 8px; margin-right: 3px; }
 .chart-card .empty { padding: 18px 6px; text-align: center; }
+
+/* ---- 安卓版外壳（Material 实底栏，不用液态玻璃） ----
+   顶栏/底栏由原生层提供且在网页视图之外，内容不从栏下穿过；
+   设置分组列表与关于卡片用网页版（IPA 才用原生列表）。 */
+html.android-shell #content {
+  padding-top: 14px;
+  padding-bottom: calc(var(--safe-bottom) + 28px);
+}
+html.android-shell #toast,
+html.android-shell .update-banner {
+  bottom: calc(var(--safe-bottom) + 20px);
+}
+html.android-shell .settings-cats { display: flex !important; }
+html.android-shell .settings-layout.si-detail-mode .settings-cats {
+  display: none !important;
+}
+html.android-shell .si-settings-back.show { display: inline-flex !important; }
+html.android-shell .si-about-bottom { display: block !important; }
+html.android-shell .settings-layout.si-detail-mode .si-about-bottom {
+  display: none !important;
+}
+html.android-shell .modal,
+html.android-shell .palette {
+  margin-bottom: calc(var(--safe-bottom) + 16px);
+}
