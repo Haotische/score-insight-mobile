@@ -48,6 +48,7 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
     private var suppressImportPop = false
     private var currentHost: UIViewController?
     private var messageProxy: WeakScriptMessageHandler?
+    private var keychainHandler: KeychainScriptHandler?
     private var handlerRegistered = false
     private var pendingPage: String?
     private var aiButtons: [UIButton] = []
@@ -474,8 +475,10 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         }
         messageProxy = proxy
         webView.configuration.userContentController.add(proxy, name: "scoreInsightTab")
-        webView.configuration.userContentController.add(
-            KeychainScriptHandler(), name: "scoreInsightKeychain")
+        let keychain = KeychainScriptHandler()
+        keychainHandler = keychain
+        webView.configuration.userContentController.addScriptMessageHandler(
+            keychain, contentWorld: .page, name: "scoreInsightKeychain")
         handlerRegistered = true
     }
 
