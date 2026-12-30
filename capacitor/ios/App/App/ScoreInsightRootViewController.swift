@@ -1,6 +1,7 @@
 import UIKit
 import WebKit
 import Capacitor
+import Security
 
 /// IPA 原生外壳：UI 套壳原生组件。
 /// - 底部导航：系统 UITabBarController 的 UITabBar，iOS 26+ 自动呈现
@@ -16,7 +17,7 @@ import Capacitor
 /// - 电脑版是 macOS 结构：悬浮玻璃侧边栏 source list（分组 学习/数据/系统）
 ///   + 悬浮玻璃工具栏（全局 AI 状态 + 导入主操作）+ 内容页 page-head。
 /// - 手机版按 HIG 换成 iOS 结构：侧边栏 -> 底部标签栏（总览/分析/
-///   计划/试卷/设置，图表/报告移入分析页分段）；工具栏 -> 导航栏
+///   计划/试卷/设置，图表/报告为分析页内列表入口）；工具栏 -> 导航栏
 ///   trailing（AI 状态次要、导入主操作）；page-head 标题 -> 导航栏大标题，
 ///   页内操作留在内容区。玻璃只在导航层，内容层保持实底。
 final class ScoreInsightRootViewController: UITabBarController, UITabBarControllerDelegate {
@@ -27,7 +28,7 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
     }
 
     // 底部 5 个标签：总览/分析/计划/试卷/设置。「图表」「报告」
-    // 移入「分析」页顶部分段切换；导入靠右上角胶囊原生 push。
+    // 是「分析」页内列表入口；导入靠右上角胶囊原生 push。
     private let mainTabs: [Tab] = [
         Tab(page: "overview", title: "总览", symbol: "house"),
         Tab(page: "analysis", title: "分析", symbol: "waveform.path.ecg"),
@@ -35,7 +36,7 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         Tab(page: "papers", title: "试卷", symbol: "doc.text"),
         Tab(page: "settings", title: "设置", symbol: "gearshape")
     ]
-    // 「分析」页内分段：分析/图表/报告，切换显示对应原页面内容。
+    // 「分析」子页：分析/图表/报告，经分析页列表入口进入。
     private let analysisPages = ["analysis", "charts", "reports"]
     private var currentAnalysisPage = "analysis"
 
@@ -171,8 +172,6 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         }
     }
 
-    /// 「分析」页顶部原生分段控件：分析/图表/报告。
-    /// 网页视图顶边钉在分段控件下方（见 hostBridge），不重叠。
     private func makeNavigationController(root: UIViewController, tab: Tab) -> UINavigationController {
         let nav = UINavigationController(rootViewController: root)
         nav.navigationBar.prefersLargeTitles = true
@@ -446,8 +445,21 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
               let webView = bridgeViewController.webView else { return }
         let proxy = WeakScriptMessageHandler { [weak self] message in
             guard let self,
-                  let body = message.body as? [String: Any],
-                  let page = body["page"] as? String else { return }
+                  let body = message.body as? [String: Any] else { return }
+            if body["chrome"] as? String == "state" {
+                // 弹层/首启期间隐藏原生底栏，遮罩层级统一；
+                // 首启另隐藏导航栏胶囊，避免重复入口。
+                let hideTab = body["hideTabBar"] as? Bool ?? false
+                let hideButtons = body["hideBarButtons"] as? Bool ?? false
+                self.tabBar.isHidden = hideTab
+                for nav in self.viewControllers ?? [] {
+                    let root = (nav as? UINavigationController)?
+                        .viewControllers.first
+                    root?.navigationItem.rightBarButtonItem?.customView?.isHidden = hideButtons
+                }
+                return
+            }
+            guard let page = body["page"] as? String else { return }
             if let aiReady = body["aiReady"] as? Bool {
                 for button in self.aiButtons {
                     button.configuration?.title =
@@ -462,6 +474,8 @@ final class ScoreInsightRootViewController: UITabBarController, UITabBarControll
         }
         messageProxy = proxy
         webView.configuration.userContentController.add(proxy, name: "scoreInsightTab")
+        webView.configuration.userContentController.add(
+            KeychainScriptHandler(), name: "scoreInsightKeychain")
         handlerRegistered = true
     }
 
@@ -571,7 +585,7 @@ private final class SettingsListViewController: UITableViewController {
             // 关于内容直接展示在设置页最下面，不再单独入口
             var config = cell.defaultContentConfiguration()
             config.text = indexPath.row == 0 ? "开发者" : "当前版本"
-            config.secondaryText = indexPath.row == 0 ? "Haotische" : "3.2.2"
+            config.secondaryText = indexPath.row == 0 ? "Haotische" : "3.2.3"
             config.textProperties.font = .systemFont(ofSize: 15)
             config.secondaryTextProperties.font = .systemFont(ofSize: 15)
             config.prefersSideBySideTextAndSecondaryText = true
@@ -604,5 +618,73 @@ private final class SettingsListViewController: UITableViewController {
     override func tableView(_ tableView: UITableView,
                             titleForFooterInSection section: Int) -> String? {
         section == 2 ? "分析结果供学习规划参考，不构成升学承诺。" : nil
+    }
+}
+
+/// API Key 钥匙串桥：网页层经 scoreInsightKeychain 消息存取，
+/// Key 只进系统钥匙串，不落 localStorage 明文。
+private final class KeychainScriptHandler: NSObject,
+    WKScriptMessageHandlerWithReply {
+    private let service = "com.haotische.scoreinsight"
+    private let account = "ai-api-key"
+
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage,
+        replyHandler: @escaping (Any?, String?) -> Void
+    ) {
+        guard let body = message.body as? [String: Any],
+              let action = body["action"] as? String else {
+            replyHandler(nil, "bad request")
+            return
+        }
+        switch action {
+        case "get":
+            replyHandler(readKey() ?? "", nil)
+        case "set":
+            let value = body["value"] as? String ?? ""
+            if value.isEmpty {
+                deleteKey()
+                replyHandler("", nil)
+            } else if writeKey(value) {
+                replyHandler("", nil)
+            } else {
+                replyHandler(nil, "keychain write failed")
+            }
+        case "delete":
+            deleteKey()
+            replyHandler("", nil)
+        default:
+            replyHandler(nil, "unknown action")
+        }
+    }
+
+    private func baseQuery() -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: account]
+    }
+
+    private func readKey() -> String? {
+        var query = baseQuery()
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private func writeKey(_ value: String) -> Bool {
+        deleteKey()
+        var attrs = baseQuery()
+        attrs[kSecValueData as String] = Data(value.utf8)
+        attrs[kSecAttrAccessible as String] =
+            kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        return SecItemAdd(attrs as CFDictionary, nil) == errSecSuccess
+    }
+
+    private func deleteKey() {
+        SecItemDelete(baseQuery() as CFDictionary)
     }
 }

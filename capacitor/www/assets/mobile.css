@@ -222,7 +222,7 @@ body[data-theme="dark"] #toolbar {
 .capsule { height: 30px; font-size: 13px; padding: 0 12px; }
 
 /* 底部导航 5 个标签（总览/分析/计划/试卷/设置）；
-   图表/报告移入「分析」页分段，导入靠右上角胶囊与页内入口，
+   图表/报告为「分析」页内列表入口，导入靠右上角胶囊与页内入口，
    功能都在、不挤（v3.0.5 定版；原入口按钮仍在 DOM 中供转发点击） */
 #sidebarNav .nav-item[data-page="charts"],
 #sidebarNav .nav-item[data-page="import"],
@@ -297,8 +297,8 @@ html.native-tabbar .tabs { max-width: 100%; }
 .toolbar-cluster { height: 40px; padding: 0 8px; }
 
 /* ---- v3.0.5 导航重组 ---- */
-/* 「分析」页顶部分段切换（PWA 网页模拟 iOS 分段控件；
-   IPA 用原生 UISegmentedControl，网页版不注入） */
+/* 旧分段控件样式（已停用：图表/报告改分析页列表入口，
+   .si-segment 不再注入，保留样式仅防旧缓存页面错位） */
 .si-segment {
   display: flex; gap: 2px;
   margin: 0 0 14px; padding: 2px;
@@ -532,3 +532,59 @@ input, select, textarea { font-size: 15px; min-height: 40px; padding: 7px 11px; 
 .settings-cat[data-settings-cat="update"]::before { display: none; }
 html.native-tabbar .si-about-bottom { display: none !important; }
 #toolbar::before { padding-left: 32px; background: url("../icons/icon-192.png") left center / 26px 26px no-repeat; border-radius: 6px; }
+
+/* ---- v3.2.3 评审修复：底栏遮挡 / 输入字号 / 弹层 / 首启 ---- */
+/* 原生底栏悬浮在内容上方：内容底部留足空间，最后一条完整高于底栏。
+   此前 92px 预留被后续 28px 覆盖（v3.0.2 规则），此处统一为最终值。 */
+html.native-tabbar #content {
+  padding-bottom: calc(112px + var(--safe-bottom));
+}
+html.native-tabbar #toast,
+html.native-tabbar .update-banner {
+  bottom: calc(112px + var(--safe-bottom));
+}
+/* 输入字号回到 16px：小于 16px 时 iOS 聚焦会自动放大页面 */
+input, select, textarea { font-size: 16px; }
+/* 弹层统一层级：遮罩盖住底栏（PWA 底栏 z60 / 原生栏由外壳隐藏），
+   标题为右上角关闭叉预留宽度，长标题换行不与叉重叠 */
+.modal-backdrop, .palette-backdrop {
+  position: fixed; inset: 0; z-index: 120;
+}
+.modal, .palette {
+  margin: 0 10px calc(var(--safe-bottom) + 16px);
+  max-height: calc(100dvh - var(--safe-bottom) - 64px) !important;
+}
+.modal h2, .palette h2 {
+  padding-right: 46px;
+  overflow-wrap: anywhere;
+}
+/* 首启流程：隐藏常规导航与重复入口（原生栏由外壳同步隐藏） */
+body.si-onboarding #sidebar,
+body.si-onboarding #toolbar { display: none !important; }
+body.si-onboarding #content {
+  padding-top: calc(var(--safe-top) + 28px);
+  padding-bottom: calc(var(--safe-bottom) + 28px);
+}
+.si-onboard-choice {
+  display: block; width: 100%; box-sizing: border-box; text-align: left;
+  margin: 0 0 12px; padding: 16px;
+  border: 0; border-radius: 16px;
+  background: var(--group-fill); color: var(--ink);
+  font: inherit; -webkit-tap-highlight-color: transparent;
+}
+.si-onboard-choice .t { font-size: 17px; font-weight: 600; }
+.si-onboard-choice .d {
+  margin-top: 4px; font-size: 14px; line-height: 20px;
+  color: var(--secondary);
+}
+.si-onboard-choice:active { background: rgb(120 120 128 / 0.22); }
+/* 图表点按详情 */
+.si-chart-tip {
+  position: fixed; z-index: 130; pointer-events: none;
+  max-width: calc(100vw - 32px);
+  padding: 8px 12px; border-radius: 10px;
+  background: rgb(28 28 30 / 0.92); color: #fff;
+  font-size: 14px; line-height: 20px;
+  transform: translate(-50%, calc(-100% - 14px));
+}
+.chart-hit { cursor: pointer; }

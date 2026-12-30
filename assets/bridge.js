@@ -10,9 +10,43 @@
   const SUBJECTS = SRC.SUBJECTS, SUBJECT_FULL = SRC.SUBJECT_FULL;
   const MAIN_SUBJECTS = SRC.MAIN_SUBJECTS, FIRST_CHOICE = SRC.FIRST_CHOICE;
   const RESELECT = SRC.RESELECT, COMBO_SUBJECTS = SRC.COMBO_SUBJECTS;
-  const VERSION = "3.2.2"; // 手机版版本（基于电脑版 v2.1.0 源码）
+  const VERSION = "3.2.3"; // 手机版版本（基于电脑版 v2.1.0 源码）
   const DESKTOP_VERSION = "2.1.0";
   const DB_KEY = "score_insight_mobile_db_v3";
+  /* API Key 存储：IPA（原生外壳）走系统钥匙串，localStorage 里
+     不留明文；PWA 无钥匙串，存本机浏览器存储，界面已明示边界。
+     旧版明文 Key 在首次启动时迁入钥匙串后清除，迁移失败保留
+     明文不丢，下次保存时重试。 */
+  const IS_NATIVE = !!window.__SI_IS_NATIVE__;
+  let keychainKey = null;      // 钥匙串里的 Key（内存缓存）
+  let keychainReady = false;   // 钥匙串读写已确认可用
+  function keychainCall(action, value) {
+    const handler = window.webkit && window.webkit.messageHandlers &&
+      window.webkit.messageHandlers.scoreInsightKeychain;
+    if (!IS_NATIVE || !handler) return Promise.reject(new Error("no keychain"));
+    return handler.postMessage({ action, value: value || "" });
+  }
+  async function initKeychain() {
+    if (!IS_NATIVE) return;
+    try {
+      const stored = await keychainCall("get");
+      keychainReady = true;
+      const plain = text(DB.config && DB.config.ai && DB.config.ai.api_key);
+      if (text(stored)) {
+        keychainKey = text(stored);
+        if (plain) { DB.config.ai.api_key = ""; saveDb(); }
+      } else if (plain) {
+        await keychainCall("set", plain);
+        keychainKey = plain;
+        DB.config.ai.api_key = "";
+        saveDb();
+      }
+    } catch (e) { /* 钥匙串不可用：保留旧明文，不丢 Key */ }
+  }
+  function effectiveApiKey() {
+    if (IS_NATIVE && keychainKey) return keychainKey;
+    return text(DB.config && DB.config.ai && DB.config.ai.api_key);
+  }
 
   /* ---------- utils（移植 score_insight/utils.py） ---------- */
   const num = (v) => {
@@ -164,7 +198,15 @@
     return db;
   }
   function saveDb() {
-    try { localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
+    try {
+      let payload = DB;
+      if (IS_NATIVE && keychainReady && DB.config && DB.config.ai &&
+          text(DB.config.ai.api_key)) {
+        payload = JSON.parse(JSON.stringify(DB));
+        payload.config.ai.api_key = "";
+      }
+      localStorage.setItem(DB_KEY, JSON.stringify(payload));
+    }
     catch (e) { /* 配额满时试卷文件先丢，成绩优先 */ }
   }
   function nextId(table) { return DB.seq[table]++; }
@@ -283,6 +325,7 @@
     saveDb();
   }
   loadDb();
+  const keychainInit = initKeychain();
 
   /* ---------- db.py 等价查询 ---------- */
   const jsonList = (v) => { try { const a = JSON.parse(v || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
@@ -1800,6 +1843,7 @@
       .slice(0, 30).map((r) => { const { content, ...rest } = r; return rest; }) : [];
     const paperList = listPapers(true);
     const cfg = JSON.parse(JSON.stringify(DB.config));
+    if (cfg.ai) cfg.ai.api_key = effectiveApiKey();
     const lang = cfg.app && cfg.app.language === "en" ? "en" : "zh";
     const growth = {
       exam_meta: listExams(),
@@ -1820,7 +1864,8 @@
       accent: (cfg.app && cfg.app.accent) || "#0088ff",
       accent_presets: SRC.ACCENT_PRESETS,
       ai_ready: aiReady(cfg),
-      onboarding: !aiReady(cfg),
+      onboarding: !aiReady(cfg) &&
+        DB.exams.every((e) => String(e.source_file || "").startsWith("示例")),
       config: cfg,
       providers: Object.entries(SRC.PROVIDERS).map(([name, d]) => ({ name, ...d })),
       subjects: SUBJECTS,
@@ -3408,7 +3453,10 @@ return result;
   /* ---------- AI 客户端（ai_client.py 等价，OpenAI 兼容） ---------- */
   function aiConfig(override) {
     const cfg = ensureConfig();
-    return { ...cfg.ai, ...(isObj(override) ? override : {}) };
+    const base = { ...cfg.ai, api_key: effectiveApiKey() };
+    const merged = { ...base, ...(isObj(override) ? override : {}) };
+    if (!text(merged.api_key)) merged.api_key = effectiveApiKey();
+    return merged;
   }
   function requireAi(override) {
     const ai = aiConfig(override);
@@ -4314,7 +4362,8 @@ sections 覆盖全部大题且分值之和等于满分；topics 给 3–8 个知
   }
 
   /* ---------- 设置与学生资料 ---------- */
-  function saveAiSettings(payload) {
+  async function saveAiSettings(payload) {
+    await keychainInit;
     const cfg = ensureConfig();
     const base = text(payload.base_url);
     const model = text(payload.model);
@@ -4330,6 +4379,14 @@ sections 覆盖全部大题且分值之和等于满分；topics 给 3–8 个知
       max_tokens: positiveInt(payload.max_tokens, "最大输出") || positiveInt(cfg.ai.max_tokens, "最大输出") || 8000,
       timeout: positiveInt(payload.timeout, "超时") || positiveInt(cfg.ai.timeout, "超时") || 180,
     };
+    if (IS_NATIVE) {
+      try {
+        await keychainCall("set", text(payload.api_key));
+        keychainKey = text(payload.api_key);
+        keychainReady = true;
+        cfg.ai.api_key = "";
+      } catch (e) { /* 钥匙串写入失败：保留明文，下次重试，不丢 Key */ }
+    }
     saveDb();
     return { state: statePayload(), message: "AI 设置已保存" };
   }
@@ -4500,9 +4557,15 @@ sections 覆盖全部大题且分值之和等于满分；topics 给 3–8 个知
       papers.push({ ...row, data_url: await fileToDataUrl(
         new File([blob], row.file_name, { type: blob.type })) });
     }
+    const backupDbCopy = JSON.parse(JSON.stringify(DB));
+    if (backupDbCopy.config && backupDbCopy.config.ai)
+      backupDbCopy.config.ai.api_key = "";
+    if (backupDbCopy.config && backupDbCopy.config.updates)
+      backupDbCopy.config.updates.publish_token = "";
     const backup = {
       manifest: "score-insight-backup-v2", platform: "手机版", version: VERSION,
-      desktop_version: DESKTOP_VERSION, created_at: nowStr(), db: DB, papers,
+      desktop_version: DESKTOP_VERSION, created_at: nowStr(),
+      db: backupDbCopy, papers, credentials_included: false,
     };
     const path = downloadText(JSON.stringify(backup),
       `成绩洞察手机版备份-${new Date().toISOString().slice(0, 10)}.json`,
@@ -4520,6 +4583,7 @@ sections 覆盖全部大题且分值之和等于满分；topics 给 3–8 个知
     const restored = data.db || data;
     if (!isObj(restored) || !Array.isArray(restored.students))
       throw new Error("不是有效的成绩洞察备份");
+    const currentKey = effectiveApiKey();
     DB = restored;
     TABLES.forEach((t) => { if (!Array.isArray(DB[t])) DB[t] = []; });
     if (!DB.seq) DB.seq = {};
@@ -4528,6 +4592,19 @@ sections 覆盖全部大题且分值之和等于满分；topics 给 3–8 个知
         DB[t].reduce((m, r) => Math.max(m, (r.id || 0) + 1), 1));
     });
     ensureConfig();
+    const restoredKey = text(DB.config.ai && DB.config.ai.api_key);
+    if (currentKey) {
+      // 恢复不覆盖当前已填的 Key
+      DB.config.ai.api_key = IS_NATIVE && keychainReady ? "" : currentKey;
+      if (IS_NATIVE) keychainKey = currentKey;
+    } else if (restoredKey && IS_NATIVE) {
+      try {
+        await keychainCall("set", restoredKey);
+        keychainKey = restoredKey;
+        keychainReady = true;
+        DB.config.ai.api_key = "";
+      } catch (e) { /* 保留恢复出的明文，不丢 */ }
+    }
     for (const paper of data.papers || []) {
       if (!paper.data_url) continue;
       const blob = await (await fetch(paper.data_url)).blob();
@@ -4572,6 +4649,9 @@ sections 覆盖全部大题且分值之和等于满分；topics 给 3–8 个知
     const accent = ensureConfig().app.accent;
     const language = ensureConfig().app.language;
     DB = emptyDb();
+    if (IS_NATIVE) {
+      try { await keychainCall("delete"); keychainKey = null; } catch (e) { /* noop */ }
+    }
     DB.config.app.accent = accent;
     DB.config.app.language = language;
     await idb.clear().catch(() => {});
@@ -4628,8 +4708,8 @@ sections 覆盖全部大题且分值之和等于满分；topics 给 3–8 个知
 
   /* ---------- 同名桥接口 ---------- */
   const methods = {
-    get_state: () => ({ state: statePayload() }),
-    refresh_state: () => ({ state: statePayload() }),
+    get_state: async () => { await keychainInit; return { state: statePayload() }; },
+    refresh_state: async () => { await keychainInit; return { state: statePayload() }; },
     select_student: (p) => {
       if (!byId("students", p.student_id)) throw new Error("学生不存在");
       ensureConfig().app.last_student_id = Number(p.student_id);

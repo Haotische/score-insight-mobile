@@ -35,6 +35,53 @@
     const max = NARROW ? 5 : 7;
     return s.length > max ? s.slice(0, max) + "…" : s;
   }
+  /* 横轴标签策略：按可用宽度抽样（首/末必显），并去掉所有标签的
+     公共前缀（如「高二上」），剩下的部分更能区分各场考试；
+     完整名称与数值在点按详情里。 */
+  function axisLabels(labels, iw) {
+    const list = (labels || []).map(v => String(v == null ? "" : v));
+    if (!list.length) return [];
+    let prefix = list[0];
+    list.forEach(v => {
+      let i = 0;
+      while (i < prefix.length && i < v.length && prefix[i] === v[i]) i++;
+      prefix = prefix.slice(0, i);
+    });
+    // 前缀只去掉整段的年级/学期部分，至少给每项留 2 个字
+    if (list.some(v => v.length - prefix.length < 2)) prefix = "";
+    const shown = list.map(v => shortName(prefix ? v.slice(prefix.length) : v));
+    const slot = NARROW ? 118 : 96; // 一个标签约占的 SVG 单位
+    const maxLabels = Math.max(2, Math.floor(iw / slot) + 1);
+    if (list.length <= maxLabels) return shown.map((t, i) => ({ i, t }));
+    const step = Math.ceil((list.length - 1) / (maxLabels - 1));
+    const out = [];
+    for (let i = 0; i < list.length; i += step) out.push({ i, t: shown[i] });
+    if (out[out.length - 1].i !== list.length - 1) {
+      // 末项必显；与倒数第二个太近时替换掉它，避免挤在一起
+      if (list.length - 1 - out[out.length - 1].i < step / 2) out.pop();
+      out.push({ i: list.length - 1, t: shown[list.length - 1] });
+    }
+    return out;
+  }
+  /* 点按数据点看完整名称与数值（SVG <title> 在触屏上不显示） */
+  let tipBound = false;
+  function bindChartTips() {
+    if (tipBound || typeof document === "undefined") return;
+    tipBound = true;
+    document.addEventListener("click", ev => {
+      const hit = ev.target.closest && ev.target.closest(".chart-hit");
+      document.querySelectorAll(".si-chart-tip").forEach(el => el.remove());
+      if (!hit) return;
+      const tip = document.createElement("div");
+      tip.className = "si-chart-tip";
+      tip.textContent = hit.getAttribute("data-note") || "";
+      tip.style.left = ev.clientX + "px";
+      tip.style.top = ev.clientY + "px";
+      document.body.appendChild(tip);
+      setTimeout(() => tip.remove(), 2600);
+    });
+  }
+  bindChartTips();
 
   /* Generic multi-series line chart.
      series: [{name, color, points:[{x:index,label,y,note}], dashed, markers}]
@@ -80,9 +127,12 @@
         '" text-anchor="end" font-size="' + FS + '" fill="' + (r.color || "#ff8d28") + '">' +
         esc(r.label) + "</text>");
     });
-    (o.xLabels || []).forEach((label, i) => {
-      out.push('<text x="' + X(i) + '" y="' + (H - (NARROW ? 20 : 16)) + '" text-anchor="middle" ' +
-        'font-size="' + FS + '" fill="' + SECONDARY + '">' + esc(shortName(label)) + "</text>");
+    axisLabels(o.xLabels || [], iw).forEach(({ i, t }) => {
+      const anchor = i === 0 ? "start" : (i === (o.xLabels || []).length - 1 ? "end" : "middle");
+      const x = i === 0 ? Math.max(X(i) - 30, 2)
+        : (i === (o.xLabels || []).length - 1 ? Math.min(X(i) + 30, W - 2) : X(i));
+      out.push('<text x="' + x + '" y="' + (H - (NARROW ? 20 : 16)) + '" text-anchor="' + anchor + '" ' +
+        'font-size="' + FS + '" fill="' + SECONDARY + '">' + esc(t) + "</text>");
     });
     series.forEach(s => {
       const pts = s.points.filter(p => p.y != null);
@@ -100,10 +150,15 @@
         pts.forEach(p => {
           out.push('<circle cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="' + (NARROW ? 6.5 : 4) + '" fill="#fff" stroke="' +
             s.color + '" stroke-width="2.5"><title>' + esc(p.note || "") + "</title></circle>");
+          if (p.note) out.push('<circle class="chart-hit" data-note="' + esc(p.note) +
+            '" cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="' + (NARROW ? 26 : 16) +
+            '" fill="transparent"/>');
         });
       }
       if (s.labels) {
-        pts.forEach(p => {
+        const keep = new Set(axisLabels(pts.map(p => String(p.x)), iw).map(o2 => o2.i));
+        pts.forEach((p, idx) => {
+          if (pts.length > 6 && !keep.has(idx)) return;
           out.push('<text x="' + X(p.x) + '" y="' + (Y(p.y) - 10 - (p.labelDy || 0)) + '" text-anchor="middle" ' +
             'font-size="' + FS + '" font-weight="600" fill="' + INK + '">' + esc(p.label) + "</text>");
         });
@@ -213,11 +268,13 @@
       bars.push('<rect x="' + (X(i) - (NARROW ? 23 : 16)) + '" y="' + y + '" width="' + (NARROW ? 46 : 32) + '" height="' + Math.max(h, 1) +
         '" rx="4" fill="' + (d >= 0 ? PALETTE[1] : "#ff383c") + '"><title>' +
         esc(exams[i].exam_name + " " + (d >= 0 ? "+" : "") + fmt(d) + "pp") + "</title></rect>");
-      bars.push('<text x="' + X(i) + '" y="' + (d >= 0 ? y - 6 : y + h + 16) +
+      if (exams.length <= 8) bars.push('<text x="' + X(i) + '" y="' + (d >= 0 ? y - 6 : y + h + 16) +
         '" text-anchor="middle" font-size="' + FS + '" font-weight="600" fill="' + INK + '">' +
         (d >= 0 ? "+" : "") + fmt(d) + "</text>");
+    });
+    axisLabels(exams.map(e => e.exam_name), iw).forEach(({ i, t }) => {
       bars.push('<text x="' + X(i) + '" y="' + (H - (NARROW ? 20 : 16)) + '" text-anchor="middle" font-size="' + FS + '" fill="' +
-        SECONDARY + '">' + esc(shortName(exams[i].exam_name)) + "</text>");
+        SECONDARY + '">' + esc(t) + "</text>");
     });
     bars.push("</svg>");
     return '<div class="chart-box">' + lineChart(

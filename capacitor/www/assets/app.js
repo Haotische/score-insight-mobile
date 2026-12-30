@@ -300,7 +300,9 @@
   async function loadState() {
     const data = await call("get_state");
     App.state = data.state;
-    App.onboarding = !App.state.ai_ready;
+    App.onboarding = !!App.state.onboarding &&
+      localStorage.getItem("si_onboarding_done") !== "1";
+    App.onboardingStep = 1;
     const hash = (location.hash || "").replace("#", "");
     if (hash === "paperImport") { App.page = "import"; App.importCat = "papers"; }
     else if (PAGES.includes(hash)) App.page = hash;
@@ -542,6 +544,7 @@
   function go(page) {
     App.page = page;
     App.onboarding = false;
+    document.body.classList.remove("si-onboarding");
     render();
     $("#scroll").scrollTop = 0;
     const content = $("#content");
@@ -2497,7 +2500,11 @@
       '</label><div class="control"><div class="inline">' +
       '<input type="password" data-keep="aiKey" id="aiKey" value="' + esc(ai.api_key || "") +
       '" style="flex:1"><button class="btn small" id="toggleKey" type="button">' +
-      esc(t("show")) + '</button></div><div class="hint">' + esc(t("api_key_hint")) +
+      esc(t("show")) + '</button></div><div class="hint">' +
+      esc(window.__SI_IS_NATIVE__
+        ? L("保存在本机系统钥匙串中，不随备份导出。", "Stored in the system keychain on this device; not included in backups.")
+        : L("保存在本机浏览器存储中，仅这台设备可读；备份导出不包含密钥。清除浏览器数据会一并清掉。",
+            "Stored in this browser's local storage on this device only; backups exclude the key. Clearing browser data removes it.")) +
       "</div></div></div>";
     if (!compact) {
       html += '<details class="advanced"><summary>' + esc(t("advanced")) + "</summary>" +
@@ -3254,26 +3261,60 @@
     });
   }
 
-  /* ---------- onboarding ---------- */
+  /* ---------- onboarding ----------
+     首启独立流程：先选导入成绩或手动录入，AI 配置是可选步骤；
+     首启期间隐藏常规导航与顶栏重复入口（body.si-onboarding +
+     原生外壳同步隐藏底栏/胶囊）。完成任一选择后不再出现。 */
+  function finishOnboarding(page) {
+    try { localStorage.setItem("si_onboarding_done", "1"); } catch (e) { /* noop */ }
+    go(page || "import");
+  }
   function onboardingHtml() {
-    return '<div class="onboarding"><div class="onboarding-grid"><div>' +
-      '<div class="hero">' + esc(t("app_name")) + "</div>" +
-      '<div class="form-row" style="margin-top:18px"><label>' + esc(t("language")) +
+    const head = '<div class="onboarding"><div class="hero">' +
+      esc(t("app_name")) + "</div>" +
+      '<div class="form-row" style="margin-top:18px"><label>' +
+      esc(t("language")) +
       '</label><div class="control"><select id="onboardingLanguage">' +
       '<option value="zh"' + (lang() === "zh" ? " selected" : "") + ">中文</option>" +
       '<option value="en"' + (lang() === "en" ? " selected" : "") + ">English</option>" +
-      "</select></div></div></div>" +
-      '<div class="card"><div class="section-head">' + esc(t("ai_settings")) + "</div>" +
-      aiFormHtml(true) +
-      '<div class="btn-row" style="margin-top:14px">' +
-      '<button class="btn primary" id="onboardingSaveImport">' +
-      esc(t("save_and_import")) + "</button>" +
-      '<button class="btn" id="onboardingSkip">' + esc(t("skip_manual")) + "</button>" +
-      "</div></div></div></div>";
+      "</select></div></div>";
+    if (App.onboardingStep === 2) {
+      return head +
+        '<div class="card"><div class="section-head">' +
+        esc(L("配置 AI（可选）", "Set up AI (optional)")) + "</div>" +
+        '<div class="hint-text" style="margin-bottom:12px">' +
+        esc(L("AI 用于拍照/粘贴识别成绩和生成报告。不配置也能用表格导入和手动录入，之后可在设置里补。",
+              "AI is for photo/paste recognition and reports. You can skip it and use spreadsheet import or manual entry; set it up later in Settings.")) +
+        "</div>" + aiFormHtml(true) +
+        '<div class="btn-row" style="margin-top:14px">' +
+        '<button class="btn primary" id="onboardingSaveImport">' +
+        esc(t("save_and_import")) + "</button>" +
+        '<button class="btn" id="onboardingSkipAi">' +
+        esc(L("暂不配置，去导入", "Skip for now")) + "</button>" +
+        "</div></div></div>";
+    }
+    return head +
+      '<div style="margin-top:22px">' +
+      '<button class="si-onboard-choice" id="onboardingImport">' +
+      '<div class="t">' + esc(L("导入成绩", "Import scores")) + "</div>" +
+      '<div class="d">' + esc(L("表格文件可直接导入；拍照或粘贴识别需要先配置 AI（可选）。",
+        "Spreadsheet files import directly; photo/paste recognition needs optional AI setup.")) +
+      "</div></button>" +
+      '<button class="si-onboard-choice" id="onboardingManual">' +
+      '<div class="t">' + esc(t("manual_entry")) + "</div>" +
+      '<div class="d">' + esc(L("逐科填分数和排名，不需要 AI。",
+        "Enter scores and ranks subject by subject. No AI needed.")) +
+      "</div></button>" +
+      '<button class="si-onboard-choice" id="onboardingOverview">' +
+      '<div class="t">' + esc(L("先看看示例数据", "Look at the sample data first")) + "</div>" +
+      '<div class="d">' + esc(L("进入总览，示例数据可随时删除。",
+        "Open the overview; sample data can be deleted anytime.")) +
+      "</div></button></div></div>";
   }
   function bindOnboarding(root) {
-    bindAiForm(root);
-    $("#onboardingLanguage", root).addEventListener("change", async (ev) => {
+    document.body.classList.add("si-onboarding");
+    const langSel = $("#onboardingLanguage", root);
+    if (langSel) langSel.addEventListener("change", async (ev) => {
       try {
         const data = await call("set_language", { lang: ev.target.value });
         App.state = data.state;
@@ -3281,16 +3322,31 @@
         render();
       } catch (err) { fail(err); }
     });
-    $("#onboardingSaveImport", root).addEventListener("click", async () => {
-      try {
-        const data = await call("save_ai_settings", readAiForm(root));
-        App.state = data.state;
-        App.forms = {};
-        toast(t("saved"));
-        go("import");
-      } catch (err) { fail(err); }
+    const imp = $("#onboardingImport", root);
+    if (imp) imp.addEventListener("click", () => {
+      App.onboardingStep = 2;
+      render();
     });
-    $("#onboardingSkip", root).addEventListener("click", () => go("import"));
+    const manual = $("#onboardingManual", root);
+    if (manual) manual.addEventListener("click", () => {
+      finishOnboarding("import");
+      setTimeout(() => { const b = $("#openManual"); if (b) b.click(); }, 60);
+    });
+    const overview = $("#onboardingOverview", root);
+    if (overview) overview.addEventListener("click", () => finishOnboarding("overview"));
+    if (App.onboardingStep === 2) {
+      bindAiForm(root);
+      $("#onboardingSaveImport", root).addEventListener("click", async () => {
+        try {
+          const data = await call("save_ai_settings", readAiForm(root));
+          App.state = data.state;
+          App.forms = {};
+          toast(t("saved"));
+          finishOnboarding("import");
+        } catch (err) { fail(err); }
+      });
+      $("#onboardingSkipAi", root).addEventListener("click", () => finishOnboarding("import"));
+    }
   }
 
   /* ---------- render + boot ---------- */

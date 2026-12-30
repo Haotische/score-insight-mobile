@@ -1,6 +1,6 @@
 // 成绩洞察手机版 service worker：版本化缓存 + 更新提示。
 // localStorage / IndexedDB 数据与程序缓存分离，更新不清数据。
-const CACHE = "score-insight-mobile-v3.2.2";
+const CACHE = "score-insight-mobile-v3.2.3";
 const ASSETS = [
   "./",
   "./index.html",

@@ -111,7 +111,7 @@
         /* 手机版导航（定版）：底部总览/分析/计划/试卷/设置；图表/报告
            为「分析」页内列表入口；导入靠右上角「+ 导入」胶囊与
            页内入口（原入口按钮仍在 DOM 中，点击转发，路由不变）。
-           IPA 用原生栏与原生分段控件，不注入网页版。 */
+           图表/报告是分析页内列表入口，IPA 与 PWA 一致注入。 */
         var analysisPages = ["analysis", "charts", "reports"];
         var analysisLabels = { analysis: "分析", charts: "图表", reports: "报告" };
         function currentPage() {
@@ -119,7 +119,7 @@
           return selected ? selected.dataset.page : null;
         }
         function ensureSegment() {
-          // IPA 与 PWA 都注入分析页图表/报告列表入口（原生分段已取消）
+          // IPA 与 PWA 都注入分析页图表/报告列表入口
           var page = currentPage();
           var content = document.getElementById("content");
           if (!content) return;
@@ -259,7 +259,22 @@
             });
           });
         }
-        if (root) new MutationObserver(decorate).observe(root, { childList: true, subtree: true });
+        function notifyChrome() {
+          try {
+            var handler = window.webkit && window.webkit.messageHandlers &&
+              window.webkit.messageHandlers.scoreInsightTab;
+            if (!handler) return;
+            var modalOpen = !!(root && root.querySelector(".modal-backdrop, .palette-backdrop"));
+            var onboarding = document.body.classList.contains("si-onboarding");
+            handler.postMessage({ chrome: "state",
+              hideTabBar: modalOpen || onboarding,
+              hideBarButtons: onboarding });
+          } catch (e) { /* PWA 无原生桥 */ }
+        }
+        if (root) new MutationObserver(function () { decorate(); notifyChrome(); })
+          .observe(root, { childList: true, subtree: true });
+        new MutationObserver(notifyChrome).observe(document.body,
+          { attributes: true, attributeFilter: ["class"] });
         document.addEventListener("click", function (ev) {
           if (ev.target.closest && ev.target.closest(".nav-item")) closeSheet();
         }, true);
