@@ -84,9 +84,11 @@ def siKeyPassword = findProperty("siKeyPassword") ?: System.getenv("ANDROID_KEY_
 """
         g = header + g
         g = g.replace("    buildTypes {", signing + "    buildTypes {", 1)
-        g = g.replace("        release {",
+        head, sep, tail = g.partition("    buildTypes {")
+        tail = tail.replace("        release {",
                       "        release {\n            signingConfig signingConfigs.release",
                       1)
+        g = head + sep + tail
     gradle.write_text(g)
     print("android overlay applied:", VERSION_NAME, VERSION_CODE)
 
