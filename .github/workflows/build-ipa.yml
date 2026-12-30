@@ -72,6 +72,6 @@ jobs:
           TAG="v3.2.3"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="$GITHUB_REF_NAME"; fi
           gh release create "$TAG" capacitor/ScoreInsight-unsigned.ipa \
-            --title "成绩洞察手机版 $TAG（基于电脑版 v2.1.0 源码）" \
+            --title "成绩洞察手机版 ${TAG}（基于电脑版 v2.1.0 源码）" \
             --notes "手机版 v3.2.3：页面底部内容不再被底栏遮挡；首次使用先选导入或手动录入，AI 配置改为可选；图表横轴标签不再挤在一起，点按数据点可看完整名称和数值；试卷详情长标题不再与关闭按钮重叠；输入框聚焦不再放大页面；API Key 改存系统钥匙串，备份不再包含密钥；覆盖安装数据保留。未签名 IPA，下载后自签安装。PWA: https://haotische.github.io/score-insight-mobile/" \
             || gh release upload "$TAG" capacitor/ScoreInsight-unsigned.ipa --clobber
