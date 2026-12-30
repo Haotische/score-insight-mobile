@@ -10,8 +10,8 @@
   const SUBJECTS = SRC.SUBJECTS, SUBJECT_FULL = SRC.SUBJECT_FULL;
   const MAIN_SUBJECTS = SRC.MAIN_SUBJECTS, FIRST_CHOICE = SRC.FIRST_CHOICE;
   const RESELECT = SRC.RESELECT, COMBO_SUBJECTS = SRC.COMBO_SUBJECTS;
-  const VERSION = "3.2.3"; // 手机版版本（基于电脑版 v2.1.0 源码）
-  const DESKTOP_VERSION = "2.1.0";
+  const VERSION = "3.2.4"; // 手机版版本（基于电脑版 v2.1.1 源码）
+  const DESKTOP_VERSION = "2.1.1";
   const DB_KEY = "score_insight_mobile_db_v3";
   /* API Key 存储：IPA（原生外壳）走系统钥匙串，localStorage 里
      不留明文；PWA 无钥匙串，存本机浏览器存储，界面已明示边界。
@@ -97,6 +97,27 @@
     return m ? parseFloat(m[0]) : null;
   }
   const parseIntOrNull = (v) => { const n = parseNumber(v); return n === null ? null : Math.round(n); };
+  /* 排名/人数严格正整数（同电脑版 v2.1.1）：小数不取整，丢弃并警告，
+     避免把列错位信号掩盖成正常排名。warnings 可为数组或回调。 */
+  function strictPositiveInt(v, label, warnings) {
+    if (v === null || v === undefined || text(v) === "") return null;
+    const n = typeof v === "number" ? v : parseNumber(v);
+    const warn = (msg) => { if (Array.isArray(warnings)) warnings.push(msg);
+      else if (typeof warnings === "function") warnings(msg); };
+    if (n === null || !Number.isFinite(n)) {
+      warn(`${label}「${v}」无法识别，已忽略`); return null;
+    }
+    if (!Number.isInteger(n) || n <= 0) {
+      warn(`${label}「${v}」不是正整数，已忽略，不再自动取整`); return null;
+    }
+    return n;
+  }
+  function strictRankPair(value, label, warnings) {
+    const m = text(value).match(/(-?\d+(?:\.\d+)?)\s*\/\s*(-?\d+(?:\.\d+)?)/);
+    if (m) return [strictPositiveInt(Number(m[1]), label, warnings),
+      strictPositiveInt(Number(m[2]), label.replace("排名", "人数"), warnings)];
+    return [strictPositiveInt(value, label, warnings), null];
+  }
   function parseDate(value) {
     if (!value) return null;
     let s = String(value).replace(/\s+/g, "").replace(/年/g, "-").replace(/月/g, "-")
@@ -1860,6 +1881,7 @@
       version: VERSION,
       desktop_version: DESKTOP_VERSION,
       platform: "手机版",
+      restore_snapshot: snapshotMeta().slice(-1)[0] || null,
       lang,
       accent: (cfg.app && cfg.app.accent) || "#0088ff",
       accent_presets: SRC.ACCENT_PRESETS,
@@ -3276,12 +3298,15 @@ notes: text(value(record, "notes")) || null, scoresMap: new Map(),
 }
 const student = exam.studentsMap.get(studentKey);
 [["imported_total", "total"], ["imported_raw_total", "total_raw"],
-["imported_total_full", "total_full"], ["grade_rank", "grade_rank"],
-["class_rank", "class_rank"], ["grade_count", "grade_count"],
-["class_count", "class_count"]].forEach(([field, role]) => {
+["imported_total_full", "total_full"]].forEach(([field, role]) => {
 const n = parseNumber(value(record, role));
-if (n!== null) student[field] = field.includes("rank") || field.includes("count")
-? Math.round(n): n;
+if (n!== null) student[field] = n;
+});
+[["grade_rank", "年级排名"], ["class_rank", "班级排名"],
+["grade_count", "年级人数"], ["class_count", "班级人数"]].forEach(([field, label]) => {
+const v = strictPositiveInt(value(record, field), `${name} ${label}`,
+(msg) => issues.push({ 级别: "警告", 说明: msg }));
+if (v!== null) student[field] = v;
 });
 const putScore = (subject, row) => {
 if (student.scoresMap.has(subject)) duplicateScores += 1;
@@ -3300,8 +3325,10 @@ putScore(subject, {
 raw: parseNumber(value(record, "long_raw")),
 scaled: parseNumber(value(record, "long_scaled")),
 full: parseNumber(value(record, "long_full")) || SUBJECT_FULL[subject],
-grade_rank: parseIntOrNull(value(record, "long_grade_rank")),
-class_rank: parseIntOrNull(value(record, "long_class_rank")),
+grade_rank: strictPositiveInt(value(record, "long_grade_rank"), `${name} ${subject}年级排名`,
+(msg) => issues.push({ 级别: "警告", 说明: msg })),
+class_rank: strictPositiveInt(value(record, "long_class_rank"), `${name} ${subject}班级排名`,
+(msg) => issues.push({ 级别: "警告", 说明: msg })),
 grade_count: MAIN_SUBJECTS.includes(subject)? student.grade_count: null,
 class_count: MAIN_SUBJECTS.includes(subject)? student.class_count: null,
 });
@@ -3321,11 +3348,15 @@ return n >= 30 && n <= 300? n: null;
 putScore(subject, {
 raw: parseNumber(get("raw")), scaled: parseNumber(get("scaled")),
 full: parseNumber(get("full")) || headerFull || SUBJECT_FULL[subject],
-grade_rank: parseIntOrNull(get("grade_rank")),
-class_rank: parseIntOrNull(get("class_rank")),
-grade_count: parseIntOrNull(get("grade_count"))
+grade_rank: strictPositiveInt(get("grade_rank"), `${name} ${subject}年级排名`,
+(msg) => issues.push({ 级别: "警告", 说明: msg })),
+class_rank: strictPositiveInt(get("class_rank"), `${name} ${subject}班级排名`,
+(msg) => issues.push({ 级别: "警告", 说明: msg })),
+grade_count: strictPositiveInt(get("grade_count"), `${name} ${subject}年级人数`,
+(msg) => issues.push({ 级别: "警告", 说明: msg }))
 || (MAIN_SUBJECTS.includes(subject)? student.grade_count: null),
-class_count: parseIntOrNull(get("class_count"))
+class_count: strictPositiveInt(get("class_count"), `${name} ${subject}班级人数`,
+(msg) => issues.push({ 级别: "警告", 说明: msg }))
 || (MAIN_SUBJECTS.includes(subject)? student.class_count: null),
 });
 });
@@ -3610,16 +3641,20 @@ JSON 结构：{"student":{"name":null,"student_no":null,"class_name":null,"grade
         const subject = canonicalSubject(pickField(row, ["subject", "科目", "学科"]));
         if (!subject || subjectMap.has(subject)) return;
         const [rawScore, rawFull] = splitPair(pickField(row, ["raw", "原始分", "裸分", "score", "分数"]));
-        const [gradeRank, gradeCount] = splitPair(pickField(row, ["grade_rank", "年级排名", "年排"]));
-        const [classRank, classCount] = splitPair(pickField(row, ["class_rank", "班级排名", "班排"]));
+        const [gradeRank, gradeCount] = strictRankPair(pickField(row, ["grade_rank", "年级排名", "年排"]),
+          `「${name}」${subject}年级排名`, warnings);
+        const [classRank, classCount] = strictRankPair(pickField(row, ["class_rank", "班级排名", "班排"]),
+          `「${name}」${subject}班级排名`, warnings);
         subjectMap.set(subject, {
           subject, raw: rawScore,
           scaled: parseNumber(pickField(row, ["scaled", "赋分", "等级分"])),
           full: parseNumber(pickField(row, ["full", "full_score", "满分"])) || rawFull,
-          grade_rank: gradeRank ? Math.round(gradeRank) : null,
-          class_rank: classRank ? Math.round(classRank) : null,
-          grade_count: parseIntOrNull(pickField(row, ["grade_count", "年级人数"])) || gradeCount,
-          class_count: parseIntOrNull(pickField(row, ["class_count", "班级人数"])) || classCount,
+          grade_rank: gradeRank,
+          class_rank: classRank,
+          grade_count: strictPositiveInt(pickField(row, ["grade_count", "年级人数"]),
+            `「${name}」${subject}年级人数`, warnings) || gradeCount,
+          class_count: strictPositiveInt(pickField(row, ["class_count", "班级人数"]),
+            `「${name}」${subject}班级人数`, warnings) || classCount,
           notes: text(row.notes || row.备注) || null,
         });
       });
@@ -3643,18 +3678,22 @@ JSON 结构：{"student":{"name":null,"student_no":null,"class_name":null,"grade
         totalFull = subjectRows.reduce((sum, r) => sum + (r.full || SUBJECT_FULL[r.subject]), 0);
       if (totalFull === null && total !== null && !subjectRows.length)
         totalFull = total > 750 ? 900 : total > 650 ? 750 : null;
-      const [gradeRank, gradeCountPair] = splitPair(pickField(nested, ["grade_rank", "年级排名", "年排"]));
-      const [classRank, classCountPair] = splitPair(pickField(nested, ["class_rank", "班级排名", "班排"]));
+      const [gradeRank, gradeCountPair] = strictRankPair(pickField(nested, ["grade_rank", "年级排名", "年排"]),
+        `「${name}」年级排名`, warnings);
+      const [classRank, classCountPair] = strictRankPair(pickField(nested, ["class_rank", "班级排名", "班排"]),
+        `「${name}」班级排名`, warnings);
       if (total === null && !subjectRows.length) return;
       const exam = {
         name, date, grade,
         term: normalizeTerm(pickField(rawExam, ["term", "学期"])) || inferTerm(name, date),
         exam_type: text(pickField(rawExam, ["exam_type", "考试类型", "类型"])) || inferExamType(name),
         total, total_full: totalFull, raw_total: rawTotal, scaled_total: scaledTotal,
-        grade_rank: gradeRank ? Math.round(gradeRank) : null,
-        class_rank: classRank ? Math.round(classRank) : null,
-        grade_count: parseIntOrNull(pickField(nested, ["grade_count", "年级人数"])) || gradeCountPair,
-        class_count: parseIntOrNull(pickField(nested, ["class_count", "班级人数"])) || classCountPair,
+        grade_rank: gradeRank,
+        class_rank: classRank,
+        grade_count: strictPositiveInt(pickField(nested, ["grade_count", "年级人数"]),
+          `「${name}」年级人数`, warnings) || gradeCountPair,
+        class_count: strictPositiveInt(pickField(nested, ["class_count", "班级人数"]),
+          `「${name}」班级人数`, warnings) || classCountPair,
         notes: text(nested.notes || nested.备注) || null,
         subjects: subjectRows, _total_computed: computed,
       };
@@ -4572,6 +4611,131 @@ sections 覆盖全部大题且分值之和等于满分；topics 给 3–8 个知
       "application/json;charset=utf-8");
     return { path, message: "备份已导出" };
   }
+  /* ---------- 恢复备份保护（同电脑版 v2.1.1） ----------
+     恢复分两段：先完整校验并给出概况，界面确认后才落盘；
+     落盘前自动快照当前数据（IndexedDB，保留最近 3 份，可撤回），
+     试卷文件替换而非合并；任一步失败回滚到快照。 */
+  const SNAP_META_KEY = "score_insight_mobile_restore_snapshots";
+  let pendingRestore = null;
+  function snapshotMeta() {
+    try { return JSON.parse(localStorage.getItem(SNAP_META_KEY) || "[]"); }
+    catch (e) { return []; }
+  }
+  function saveSnapshotMeta(list) {
+    try { localStorage.setItem(SNAP_META_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function validateBackup(data) {
+    if (!isObj(data)) throw new Error("不是有效的成绩洞察备份");
+    if (data.manifest && data.manifest !== "score-insight-backup-v2")
+      throw new Error("备份格式不受支持，已取消恢复，现有数据未改动");
+    const restored = data.db || data;
+    if (!isObj(restored)) throw new Error("不是有效的成绩洞察备份");
+    const core = ["students", "exams", "exam_results", "scores"];
+    for (const t of core)
+      if (!Array.isArray(restored[t]))
+        throw new Error(`备份不完整（缺 ${t}），已取消恢复，现有数据未改动`);
+    for (const t of TABLES)
+      if (restored[t] !== undefined && !Array.isArray(restored[t]))
+        throw new Error(`备份不完整（${t} 损坏），已取消恢复，现有数据未改动`);
+    for (const t of TABLES)
+      for (const row of restored[t] || [])
+        if (!isObj(row))
+          throw new Error(`备份不完整（${t} 有损坏记录），已取消恢复，现有数据未改动`);
+    if (!restored.students.length)
+      throw new Error("备份里没有学生档案，已取消恢复，现有数据未改动");
+    const studentIds = new Set(restored.students.map((s) => s.id));
+    const examIds = new Set(restored.exams.map((e) => e.id));
+    for (const r of restored.exam_results)
+      if ((r.student_id != null && !studentIds.has(r.student_id)) ||
+          (r.exam_id != null && !examIds.has(r.exam_id)))
+        throw new Error("备份不完整（成绩汇总对不上考试/学生），已取消恢复，现有数据未改动");
+    for (const s of restored.scores)
+      if ((s.student_id != null && !studentIds.has(s.student_id)) ||
+          (s.exam_id != null && !examIds.has(s.exam_id)))
+        throw new Error("备份不完整（成绩明细对不上考试/学生），已取消恢复，现有数据未改动");
+    const papers = data.papers || [];
+    if (!Array.isArray(papers))
+      throw new Error("备份不完整（试卷损坏），已取消恢复，现有数据未改动");
+    for (const p of papers)
+      if (!isObj(p) || !text(p.stored_path) ||
+          (p.data_url && !String(p.data_url).startsWith("data:")))
+        throw new Error("备份不完整（试卷文件损坏），已取消恢复，现有数据未改动");
+    return {
+      restored, papers,
+      summary: {
+        created_at: text(data.created_at) || "未知",
+        platform: text(data.platform) || "",
+        version: text(data.version) || "",
+        students: restored.students.length,
+        exams: restored.exams.length,
+        scores: restored.scores.length,
+        reports: (restored.reports || []).length,
+        papers: (restored.papers || []).length,
+        paper_files: papers.filter((p) => p.data_url).length,
+      },
+    };
+  }
+  async function snapshotCurrent() {
+    const dbCopy = JSON.parse(JSON.stringify(DB));
+    if (dbCopy.config && dbCopy.config.ai) dbCopy.config.ai.api_key = "";
+    if (dbCopy.config && dbCopy.config.updates) dbCopy.config.updates.publish_token = "";
+    const papers = [];
+    for (const row of DB.paper_files || []) {
+      const blob = await paperFileBlob(row.stored_path).catch(() => null);
+      if (blob) papers.push({ stored_path: row.stored_path,
+        file_name: row.file_name, blob });
+    }
+    const id = `snapshot:${Date.now()}`;
+    const created = nowStr();
+    await idb.put(id, { created_at: created, db: dbCopy, papers });
+    const meta = [...snapshotMeta(), { id, created_at: created }];
+    while (meta.length > 3) {
+      const old = meta.shift();
+      await idb.delete(old.id).catch(() => {});
+    }
+    saveSnapshotMeta(meta);
+    return { id, created_at: created };
+  }
+  async function replacePaperFiles(papers) {
+    const keys = await idb.keys().catch(() => []);
+    for (const k of keys)
+      if (String(k).startsWith("paper:")) await idb.delete(k);
+    for (const p of papers)
+      await idb.put(p.stored_path, { name: p.file_name,
+        type: p.blob.type, size: p.blob.size, blob: p.blob });
+  }
+  async function applyRestored(restored, paperBlobs) {
+    const currentKey = effectiveApiKey();
+    const previousDb = DB;
+    try {
+      await replacePaperFiles(paperBlobs);
+      DB = restored;
+      TABLES.forEach((t) => { if (!Array.isArray(DB[t])) DB[t] = []; });
+      if (!DB.seq) DB.seq = {};
+      TABLES.forEach((t) => {
+        DB.seq[t] = Math.max(DB.seq[t] || 1,
+          DB[t].reduce((m, r) => Math.max(m, (r.id || 0) + 1), 1));
+      });
+      ensureConfig();
+      const restoredKey = text(DB.config.ai && DB.config.ai.api_key);
+      if (currentKey) {
+        // 恢复不覆盖当前已填的 Key
+        DB.config.ai.api_key = IS_NATIVE && keychainReady ? "" : currentKey;
+        if (IS_NATIVE) keychainKey = currentKey;
+      } else if (restoredKey && IS_NATIVE) {
+        try {
+          await keychainCall("set", restoredKey);
+          keychainKey = restoredKey;
+          keychainReady = true;
+          DB.config.ai.api_key = "";
+        } catch (e) { /* 保留恢复出的明文，不丢 */ }
+      }
+      saveDb();
+    } catch (e) {
+      DB = previousDb;
+      throw e;
+    }
+  }
   async function restoreBackup() {
     const picked = await chooseFiles("files");
     const info = picked.files[0];
@@ -4579,40 +4743,52 @@ sections 覆盖全部大题且分值之和等于满分；topics 给 3–8 个知
     const file = fileForPath(info.path);
     if (extOf(file.name) === "db")
       throw new Error("手机版不能直接恢复电脑版 .db，请先在电脑版导出 JSON 备份");
-    const data = JSON.parse(await readFileText(file));
-    const restored = data.db || data;
-    if (!isObj(restored) || !Array.isArray(restored.students))
-      throw new Error("不是有效的成绩洞察备份");
-    const currentKey = effectiveApiKey();
-    DB = restored;
-    TABLES.forEach((t) => { if (!Array.isArray(DB[t])) DB[t] = []; });
-    if (!DB.seq) DB.seq = {};
-    TABLES.forEach((t) => {
-      DB.seq[t] = Math.max(DB.seq[t] || 1,
-        DB[t].reduce((m, r) => Math.max(m, (r.id || 0) + 1), 1));
-    });
-    ensureConfig();
-    const restoredKey = text(DB.config.ai && DB.config.ai.api_key);
-    if (currentKey) {
-      // 恢复不覆盖当前已填的 Key
-      DB.config.ai.api_key = IS_NATIVE && keychainReady ? "" : currentKey;
-      if (IS_NATIVE) keychainKey = currentKey;
-    } else if (restoredKey && IS_NATIVE) {
-      try {
-        await keychainCall("set", restoredKey);
-        keychainKey = restoredKey;
-        keychainReady = true;
-        DB.config.ai.api_key = "";
-      } catch (e) { /* 保留恢复出的明文，不丢 */ }
-    }
-    for (const paper of data.papers || []) {
+    let data;
+    try { data = JSON.parse(await readFileText(file)); }
+    catch (e) { throw new Error("备份文件读不出来，已取消恢复，现有数据未改动"); }
+    const checked = validateBackup(data);
+    // 试卷先全部解码校验，确认前不碰现有数据
+    const paperBlobs = [];
+    for (const paper of checked.papers) {
       if (!paper.data_url) continue;
-      const blob = await (await fetch(paper.data_url)).blob();
-      await idb.put(paper.stored_path, { name: paper.file_name,
-        type: blob.type, size: blob.size, blob });
+      let blob;
+      try { blob = await (await fetch(paper.data_url)).blob(); }
+      catch (e) { throw new Error("备份里的试卷文件损坏，已取消恢复，现有数据未改动"); }
+      paperBlobs.push({ stored_path: paper.stored_path,
+        file_name: paper.file_name, blob });
     }
-    saveDb();
-    return { state: statePayload(), message: "备份已恢复" };
+    pendingRestore = { restored: checked.restored, paperBlobs };
+    return { needs_restore_confirm: true, summary: checked.summary };
+  }
+  async function restoreBackupConfirm() {
+    if (!pendingRestore) throw new Error("没有待确认的恢复，请重新选择备份文件");
+    const { restored, paperBlobs } = pendingRestore;
+    pendingRestore = null;
+    const snap = await snapshotCurrent();
+    try {
+      await applyRestored(restored, paperBlobs);
+    } catch (e) {
+      // 回滚到恢复前快照
+      const saved = await idb.get(snap.id).catch(() => null);
+      if (saved) await applyRestored(saved.db, saved.papers).catch(() => {});
+      throw new Error("恢复失败，已撤回到恢复前的数据");
+    }
+    return { state: statePayload(),
+      message: `备份已恢复（恢复前数据已自动保存 ${snap.created_at}，可在数据管理里撤回）` };
+  }
+  async function undoRestore() {
+    const meta = snapshotMeta();
+    if (!meta.length) throw new Error("没有可撤回的恢复快照");
+    const latest = meta[meta.length - 1];
+    const saved = await idb.get(latest.id).catch(() => null);
+    if (!saved) {
+      saveSnapshotMeta(meta.slice(0, -1));
+      throw new Error("恢复快照已不在，无法撤回");
+    }
+    await snapshotCurrent(); // 撤回本身也可再撤回（切回）
+    await applyRestored(saved.db, saved.papers || []);
+    return { state: statePayload(),
+      message: `已撤回到 ${latest.created_at} 恢复前的数据` };
   }
   function csvCell(value) {
     const s = value === null || value === undefined ? "" : String(value);
@@ -4801,6 +4977,8 @@ sections 覆盖全部大题且分值之和等于满分；topics 给 3–8 个知
     data_stats: dataStats,
     backup_db: backupDb,
     restore_backup: restoreBackup,
+    restore_backup_confirm: restoreBackupConfirm,
+    undo_restore: undoRestore,
     export_all_data: exportAllData,
     open_data_folder: () => {
       throw new Error("手机版数据在本机应用存储中，没有可打开的文件夹；可用「备份」导出");

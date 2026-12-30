@@ -588,7 +588,7 @@ private final class SettingsListViewController: UITableViewController {
             // 关于内容直接展示在设置页最下面，不再单独入口
             var config = cell.defaultContentConfiguration()
             config.text = indexPath.row == 0 ? "开发者" : "当前版本"
-            config.secondaryText = indexPath.row == 0 ? "Haotische" : "3.2.3"
+            config.secondaryText = indexPath.row == 0 ? "Haotische" : "3.2.4"
             config.textProperties.font = .systemFont(ofSize: 15)
             config.secondaryTextProperties.font = .systemFont(ofSize: 15)
             config.prefersSideBySideTextAndSecondaryText = true

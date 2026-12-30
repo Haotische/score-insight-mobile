@@ -571,7 +571,14 @@
         '<button class="btn" data-act="cancel">' + esc(t("cancel")) + "</button>" +
         '<button class="btn ' + (danger ? "danger" : "primary") + '" data-act="ok">' +
         esc(confirmLabel || t("ok")) + "</button></div></div></div>";
-      const close = (value) => { root.innerHTML = ""; resolve(value); };
+      let settled = false;
+      const close = (value) => { if (settled) return; settled = true;
+        root.innerHTML = ""; resolve(value); };
+      // 右上角叉/切页由外层清空弹层时，同样按取消处理
+      new MutationObserver((_, obs) => {
+        if (!root.querySelector(".modal-backdrop")) { obs.disconnect();
+          if (!settled) { settled = true; resolve(false); } }
+      }).observe(root, { childList: true });
       $('[data-act="cancel"]', root).addEventListener("click", () => close(false));
       $('[data-act="ok"]', root).addEventListener("click", () => close(true));
       $(".modal-backdrop", root).addEventListener("click", (ev) => {
@@ -1791,15 +1798,7 @@
       return head + emptyState(t("empty_title"), "",
         '<button class="btn primary" data-go="import">' + esc(t("go_import")) + "</button>");
     }
-    // Rank and score-rate live inside the total chart now; no own tabs.
-    const tabs = [["total", t("chart_total")],
-      ["subjects", t("chart_subjects")],
-      ["profile", t("chart_profile")], ["radar", t("chart_radar")],
-      ["scaling", t("chart_scaling")]];
-    const tabHtml = '<div class="tabs" role="tablist">' + tabs.map(([key, label]) =>
-      '<button type="button" data-chart-tab="' + key + '"' +
-      (App.chartTab === key ? ' class="active"' : "") + ">" + esc(label) + "</button>"
-    ).join("") + "</div>";
+    // 单页并列多个图表，纵向滚动；每个图表保持原尺寸与标签策略。
     const r = result();
     const labels = {
       total: t("total"), rate: t("score_rate"), gradeRank: t("grade_rank"),
@@ -1809,23 +1808,18 @@
       noScaling: t("no_scaling_data"), current: t("radar_current"),
       usual: t("radar_usual"),
     };
-    let body = "";
-    if (App.chartTab === "total" || App.chartTab === "rank" ||
-        App.chartTab === "rate") body = window.ScoreCharts.totalChart(r, labels);
-    else if (App.chartTab === "subjects") {
-      return head + tabHtml + '<div style="height:20px"></div>' +
-        window.ScoreCharts.subjectTrends(r, labels, App.state.subjects || []);
-    } else if (App.chartTab === "profile") body = window.ScoreCharts.profileChart(r, labels);
-    else if (App.chartTab === "radar") body = radarBlock();
-    else body = window.ScoreCharts.scalingChart(r, labels);
-    return head + tabHtml + '<div class="section" style="margin-top:20px"><div class="card">' +
-      body + "</div></div>";
+    const chartSection = (title, body) =>
+      '<div class="section">' + sectionHead(title) +
+      '<div class="card">' + body + "</div></div>";
+    return head +
+      chartSection(t("chart_total"), window.ScoreCharts.totalChart(r, labels)) +
+      '<div class="section">' + sectionHead(t("chart_subjects")) + "</div>" +
+      window.ScoreCharts.subjectTrends(r, labels, App.state.subjects || []) +
+      chartSection(t("chart_profile"), window.ScoreCharts.profileChart(r, labels)) +
+      chartSection(t("chart_radar"), radarBlock()) +
+      chartSection(t("chart_scaling"), window.ScoreCharts.scalingChart(r, labels));
   }
   function bindCharts(root) {
-    $all("[data-chart-tab]", root).forEach(btn => btn.addEventListener("click", () => {
-      App.chartTab = btn.dataset.chartTab;
-      render();
-    }));
     const btn = $("#exportCharts", root);
     if (btn) btn.addEventListener("click", async () => {
       btn.disabled = true;
@@ -2774,6 +2768,8 @@
       '<div class="btn-row">' +
       '<button class="btn" id="backupDb">' + esc(t("backup_db")) + "</button>" +
       '<button class="btn" id="restoreBackup">' + esc(t("restore_backup")) + "</button>" +
+      (s.restore_snapshot
+        ? '<button class="btn" id="undoRestore">撤回上次恢复</button>' : "") +
       '<button class="btn" id="exportAll">' + esc(t("export_csv")) + "</button>" +
       '<button class="btn" id="openDataFolder">' + esc(t("open_data_folder")) + "</button>" +
       '<button class="btn danger" id="clearAll">' + esc(t("clear_all")) + "</button>" +
@@ -3053,9 +3049,47 @@
       });
     };
     dataAction("#backupDb", "backup_db");
-    dataAction("#restoreBackup", "restore_backup", (data) => {
-      if (data.state) { App.state = data.state; App.analysisData = null; render(); }
-      if (!data.cancelled) toast(data.message || t("saved"));
+    const restoreBtn = $("#restoreBackup", root);
+    if (restoreBtn) restoreBtn.addEventListener("click", async () => {
+      restoreBtn.disabled = true;
+      try {
+        const data = await call("restore_backup");
+        if (data.needs_restore_confirm) {
+          const m = data.summary || {};
+          const body = "备份时间：" + (m.created_at || "未知") +
+            (m.platform ? "（" + m.platform + (m.version ? " v" + m.version : "") + "）" : "") +
+            "\n学生 " + (m.students || 0) + " 人 · 考试 " + (m.exams || 0) +
+            " 场 · 成绩 " + (m.scores || 0) + " 条 · 报告 " + (m.reports || 0) +
+            " 份 · 试卷 " + (m.papers || 0) + " 份（原卷文件 " +
+            (m.paper_files || 0) + " 个）" +
+            "\n\n恢复会替换当前全部数据。恢复前会自动保存当前数据，恢复后可在数据管理里撤回。";
+          const yes = await confirmModal(t("restore_backup"), body,
+            t("restore_backup"), true);
+          if (!yes) { toast("已取消恢复，现有数据未改动"); return; }
+          const done = await call("restore_backup_confirm");
+          if (done.state) { App.state = done.state; App.analysisData = null;
+            App.report = null; render(); }
+          toast(done.message || t("saved"));
+        } else if (!data.cancelled) toast(data.message || t("saved"));
+      } catch (err) { fail(err); }
+      restoreBtn.disabled = false;
+    });
+    const undoBtn = $("#undoRestore", root);
+    if (undoBtn) undoBtn.addEventListener("click", async () => {
+      const snap = (App.state || {}).restore_snapshot || {};
+      const yes = await confirmModal("撤回上次恢复",
+        "将回到 " + (snap.created_at || "") +
+        " 恢复前的数据。当前数据也会自动保存，可再次撤回切回。",
+        "撤回", true);
+      if (!yes) return;
+      undoBtn.disabled = true;
+      try {
+        const data = await call("undo_restore");
+        if (data.state) { App.state = data.state; App.analysisData = null;
+          App.report = null; render(); }
+        toast(data.message || t("saved"));
+      } catch (err) { fail(err); }
+      undoBtn.disabled = false;
     });
     dataAction("#exportAll", "export_all_data");
     dataAction("#openDataFolder", "open_data_folder", () => {});
