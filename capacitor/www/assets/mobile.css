@@ -625,3 +625,17 @@ body.si-onboarding #content {
 .chart-box svg { max-height: 320px; }
 .chart-title { font-size: 13px; line-height: 18px; padding: 6px 4px 0; }
 .legend { font-size: 12px; padding: 6px 4px 0; }
+
+/* 雷达图各自一张小卡片左右并排（排名卡 / 分数卡），
+   外层大卡去掉，卡片圆角、标题与图例都在卡内完整显示 */
+.card:has(> .radar-grid) {
+  background: transparent; border: 0; padding: 0;
+}
+.radar-grid { gap: 10px; }
+.radar-panel {
+  background: var(--group-fill);
+  border: 0.5px solid var(--hairline-soft);
+  border-radius: 18px;
+  padding: 10px 8px 12px;
+  box-sizing: border-box;
+}
