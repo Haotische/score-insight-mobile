@@ -639,3 +639,40 @@ body.si-onboarding #content {
   padding: 10px 8px 12px;
   box-sizing: border-box;
 }
+
+/* ---- v3.2.6 所有图表统一小卡片两列并排 ----
+   总分/排名/单科趋势/学科画像/雷达/赋分增益全部一行两个，
+   标题、图例都在卡内；分组标题占整行。 */
+.chart-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: stretch;
+}
+.chart-grid > .chart-grid-head {
+  grid-column: 1 / -1;
+  margin: 8px 2px 0;
+}
+.chart-grid > .chart-grid-head:first-child { margin-top: 0; }
+.chart-grid > .empty { grid-column: 1 / -1; }
+.chart-card {
+  background: var(--group-fill);
+  border: 0.5px solid var(--hairline-soft);
+  border-radius: 18px;
+  padding: 10px 8px 12px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+.chart-card .chart-title {
+  font-size: 13px; line-height: 18px; font-weight: 600;
+  text-align: center; padding: 2px 2px 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.chart-card .chart-box { padding: 0; }
+.chart-card .chart-box svg { width: 100%; height: auto; display: block; }
+.chart-card .legend {
+  font-size: 11px; line-height: 16px; gap: 4px 10px;
+  padding: 4px 2px 0; justify-content: center;
+}
+.chart-card .legend .sw { width: 8px; height: 8px; margin-right: 3px; }
+.chart-card .empty { padding: 18px 6px; text-align: center; }

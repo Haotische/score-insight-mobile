@@ -1777,14 +1777,16 @@
   }
 
   /* ---------- charts ---------- */
-  function radarBlock(examId) {
+  function radarBlock(examId, flat) {
     const labels = {
       empty: t("no_chart_data"), current: t("radar_current"), usual: t("radar_usual"),
     };
     const panel = (mode, title) =>
-      '<div class="radar-panel"><div class="radar-panel-title">' + esc(title) + "</div>" +
+      '<div class="radar-panel chart-card"><div class="radar-panel-title">' + esc(title) + "</div>" +
       window.ScoreCharts.radarChart(result(), labels,
         App.state.subjects || [], examId, mode) + "</div>";
+    if (flat) return panel("rank", t("radar_mode_rank")) +
+      panel("score", t("radar_mode_score"));
     return '<div class="radar-grid">' +
       panel("rank", t("radar_mode_rank")) +
       panel("score", t("radar_mode_score")) + "</div>";
@@ -1798,7 +1800,7 @@
       return head + emptyState(t("empty_title"), "",
         '<button class="btn primary" data-go="import">' + esc(t("go_import")) + "</button>");
     }
-    // 单页并列多个图表，纵向滚动；每个图表保持原尺寸与标签策略。
+    // 所有图表统一小卡片两列并排，一行两个；分组标题占整行。
     const r = result();
     const labels = {
       total: t("total"), rate: t("score_rate"), gradeRank: t("grade_rank"),
@@ -1808,16 +1810,19 @@
       noScaling: t("no_scaling_data"), current: t("radar_current"),
       usual: t("radar_usual"),
     };
-    const chartSection = (title, body) =>
-      '<div class="section">' + sectionHead(title) +
-      '<div class="card">' + body + "</div></div>";
-    return head +
-      chartSection(t("chart_total"), window.ScoreCharts.totalChart(r, labels)) +
-      '<div class="section">' + sectionHead(t("chart_subjects")) + "</div>" +
+    const chartHead = title =>
+      '<div class="section-head chart-grid-head">' + esc(title) + "</div>";
+    return head + '<div class="chart-grid">' +
+      chartHead(t("chart_total")) +
+      window.ScoreCharts.totalChart(r, labels) +
+      chartHead(t("chart_subjects")) +
       window.ScoreCharts.subjectTrends(r, labels, App.state.subjects || []) +
-      chartSection(t("chart_profile"), window.ScoreCharts.profileChart(r, labels)) +
-      chartSection(t("chart_radar"), radarBlock()) +
-      chartSection(t("chart_scaling"), window.ScoreCharts.scalingChart(r, labels));
+      chartHead(t("chart_profile")) +
+      window.ScoreCharts.profileChart(r, labels) +
+      chartHead(t("chart_radar")) +
+      radarBlock(null, true) +
+      chartHead(t("chart_scaling")) +
+      window.ScoreCharts.scalingChart(r, labels) + "</div>";
   }
   function bindCharts(root) {
     const btn = $("#exportCharts", root);

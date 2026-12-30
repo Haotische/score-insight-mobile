@@ -10,7 +10,7 @@
   const SUBJECTS = SRC.SUBJECTS, SUBJECT_FULL = SRC.SUBJECT_FULL;
   const MAIN_SUBJECTS = SRC.MAIN_SUBJECTS, FIRST_CHOICE = SRC.FIRST_CHOICE;
   const RESELECT = SRC.RESELECT, COMBO_SUBJECTS = SRC.COMBO_SUBJECTS;
-  const VERSION = "3.2.5"; // 手机版版本（基于电脑版 v2.1.1 源码）
+  const VERSION = "3.2.6"; // 手机版版本（基于电脑版 v2.1.1 源码）
   const DESKTOP_VERSION = "2.1.1";
   const DB_KEY = "score_insight_mobile_db_v3";
   /* API Key 存储：IPA（原生外壳）走系统钥匙串，localStorage 里

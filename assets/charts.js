@@ -12,9 +12,11 @@
      高度只略高于桌面比例，一屏能并列看多个图表，不再一个图占一屏。
      数据与计算口径不变；宽屏保持电脑版原样。 */
   const NARROW = typeof window !== "undefined" && window.innerWidth < 640;
-  const FS = NARROW ? 21 : 12;
-  const CW = NARROW ? 620 : 1120;
-  const chH = h => NARROW ? Math.round(h * 1.02) : h;
+  /* v3.2.6：所有图表统一小卡片两列并排，折线图按半宽卡片重排几何：
+     画布收窄、字号相对放大，标签抽样后在半宽内仍可读。 */
+  const FS = NARROW ? 15 : 12;
+  const CW = NARROW ? 340 : 1120;
+  const chH = h => NARROW ? Math.round(h * 0.92) : h;
 
   function esc(v) {
     return String(v == null ? "" : v)
@@ -33,7 +35,7 @@
   }
   function shortName(name) {
     const s = String(name || "");
-    const max = NARROW ? 5 : 7;
+    const max = NARROW ? 4 : 7;
     return s.length > max ? s.slice(0, max) + "…" : s;
   }
   /* 横轴标签策略：按可用宽度抽样（首/末必显），并去掉所有标签的
@@ -51,7 +53,7 @@
     // 前缀只去掉整段的年级/学期部分，至少给每项留 2 个字
     if (list.some(v => v.length - prefix.length < 2)) prefix = "";
     const shown = list.map(v => shortName(prefix ? v.slice(prefix.length) : v));
-    const slot = NARROW ? 118 : 96; // 一个标签约占的 SVG 单位
+    const slot = NARROW ? 92 : 96; // 一个标签约占的 SVG 单位
     const maxLabels = Math.max(2, Math.floor(iw / slot) + 1);
     if (list.length <= maxLabels) return shown.map((t, i) => ({ i, t }));
     const step = Math.ceil((list.length - 1) / (maxLabels - 1));
@@ -90,7 +92,7 @@
             xLabels:[...], area} */
   function lineChart(series, opts) {
     const o = Object.assign({ height: 360 }, opts || {});
-    const W = CW, H = chH(o.height), L = NARROW ? 76 : 64, R = 24, T = NARROW ? 38 : 26, B = NARROW ? 58 : 44;
+    const W = CW, H = chH(o.height), L = NARROW ? 46 : 64, R = NARROW ? 12 : 24, T = NARROW ? 30 : 26, B = NARROW ? 42 : 44;
     const iw = W - L - R, ih = H - T - B;
     let values = [];
     series.forEach(s => s.points.forEach(p => { if (p.y != null) values.push(p.y); }));
@@ -144,15 +146,15 @@
       }
       if (pts.length > 1) {
         out.push('<path d="' + pts.map((p, i) => (i ? "L" : "M") + X(p.x) + " " + Y(p.y)).join(" ") +
-          '" fill="none" stroke="' + s.color + '" stroke-width="' + (s.width || (NARROW ? 4 : 2.5)) + '"' +
+          '" fill="none" stroke="' + s.color + '" stroke-width="' + (s.width || (NARROW ? 3 : 2.5)) + '"' +
           (s.dashed ? ' stroke-dasharray="6 4"' : "") + ' stroke-linejoin="round" stroke-linecap="round"/>');
       }
       if (s.markers !== false) {
         pts.forEach(p => {
-          out.push('<circle cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="' + (NARROW ? 6.5 : 4) + '" fill="#fff" stroke="' +
+          out.push('<circle cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="' + (NARROW ? 4.5 : 4) + '" fill="#fff" stroke="' +
             s.color + '" stroke-width="2.5"><title>' + esc(p.note || "") + "</title></circle>");
           if (p.note) out.push('<circle class="chart-hit" data-note="' + esc(p.note) +
-            '" cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="' + (NARROW ? 26 : 16) +
+            '" cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="' + (NARROW ? 24 : 16) +
             '" fill="transparent"/>');
         });
       }
@@ -174,6 +176,11 @@
   }
   function panelTitle(text) {
     return '<div class="chart-title">' + esc(text) + "</div>";
+  }
+  /* 小卡片：标题 + 图表 + 图例都在卡内，两列并排 */
+  function chartCard(title, body, legendItems) {
+    return '<div class="chart-card">' + (title ? panelTitle(title) : "") +
+      body + (legendItems && legendItems.length ? legend(legendItems) : "") + "</div>";
   }
   function legend(items) {
     return '<div class="legend">' + items.map(i =>
@@ -204,24 +211,23 @@
       });
       const vals = points.map(p2 => p2.y).filter(v => v != null);
       if (!vals.length) return "";
-      return '<div class="chart-box">' + panelTitle(title) + lineChart(
+      return chartCard(title, '<div class="chart-box">' + lineChart(
         [{ name: title, color, points, labels: true, dashed: !!dashed }],
-        { height: 200, xLabels: exams.map(e => e.exam_name), invertY: true,
+        { height: 250, xLabels: exams.map(e => e.exam_name), invertY: true,
           yMin: Math.max(1, Math.min.apply(null, vals) - 2),
           yMax: Math.max.apply(null, vals) + 2,
-          yFormat: v => String(Math.round(v)), emptyText: t.empty }) + "</div>";
+          yFormat: v => String(Math.round(v)), emptyText: t.empty }) + "</div>",
+        [{ name: title, color }]);
     };
     const gradePanel = rankPanel("grade_rank", "grade_count", t.gradeRank, PALETTE[3], false);
     const classPanel = rankPanel("class_rank", "class_count", t.classRank, PALETTE[2], true);
-    return '<div class="chart-box">' + panelTitle(t.rate + "（" + t.total + " / 满分）") +
+    return chartCard(t.rate + "（" + t.total + " / 满分）",
+      '<div class="chart-box">' +
       lineChart([{ name: t.rate, color: PALETTE[0], points: pts, area: true, labels: true }],
-        { height: 320, xLabels: exams.map((e, i) => NARROW ? String(e.exam_name) : String(e.exam_name).slice(0, 5) + "·满分" + (fullNote[i] || "—")),
+        { height: 290, xLabels: exams.map((e, i) => NARROW ? String(e.exam_name) : String(e.exam_name).slice(0, 5) + "·满分" + (fullNote[i] || "—")),
           yMin: 0, yMax: 105, yFormat: v => fmt(v, 0) + "%",
           refLines: [{ y: 60, label: "60%", color: "#ff8d28" }], emptyText: t.empty }) +
-      "</div>" + gradePanel + classPanel +
-      legend([{ name: t.rate, color: PALETTE[0] },
-        ...(gradePanel ? [{ name: t.gradeRank, color: PALETTE[3] }] : []),
-        ...(classPanel ? [{ name: t.classRank, color: PALETTE[2] }] : [])]);
+      "</div>", [{ name: t.rate, color: PALETTE[0] }]) + gradePanel + classPanel;
   }
 
   function rankChart(result, t) {
@@ -232,12 +238,13 @@
         note: e.exam_name + " " + title + " " + (e[key] == null ? "—" : Math.round(num(e[key]))) }));
       const vals = points.map(p2 => p2.y).filter(v => v != null);
       if (!vals.length) return "";
-      return '<div class="chart-box">' + panelTitle(title) + lineChart(
+      return chartCard(title, '<div class="chart-box">' + lineChart(
         [{ name: title, color, points, labels: true }],
-        { height: 240, xLabels: exams.map(e => e.exam_name), invertY: true,
+        { height: 260, xLabels: exams.map(e => e.exam_name), invertY: true,
           yMin: Math.max(1, Math.min.apply(null, vals) - 2),
           yMax: Math.max.apply(null, vals) + 2,
-          yFormat: v => String(Math.round(v)), emptyText: t.empty }) + "</div>";
+          yFormat: v => String(Math.round(v)), emptyText: t.empty }) + "</div>",
+        [{ name: title, color }]);
     };
     const html = panel("grade_rank", t.gradeRank, PALETTE[0]) +
       panel("class_rank", t.classRank, PALETTE[2]);
@@ -252,7 +259,7 @@
       note: e.exam_name + " " + (e.total_full ? fmt(num(e.total_score) / num(e.total_full) * 100) + "%" : "—"),
     }));
     // delta bars under the rate line
-    const W = CW, H = chH(190), L = NARROW ? 76 : 64, R = 24, T = NARROW ? 36 : 24, B = NARROW ? 58 : 44;
+    const W = CW, H = chH(230), L = NARROW ? 46 : 64, R = NARROW ? 12 : 24, T = NARROW ? 30 : 24, B = NARROW ? 42 : 44;
     const iw = W - L - R, ih = H - T - B;
     const deltas = rates.map((p, i) => i === 0 || p.y == null || rates[i - 1].y == null
       ? null : p.y - rates[i - 1].y);
@@ -266,7 +273,7 @@
     deltas.forEach((d, i) => {
       if (d == null) return;
       const h = Math.abs(d) * scale, y = d >= 0 ? zeroY - h : zeroY;
-      bars.push('<rect x="' + (X(i) - (NARROW ? 23 : 16)) + '" y="' + y + '" width="' + (NARROW ? 46 : 32) + '" height="' + Math.max(h, 1) +
+      bars.push('<rect x="' + (X(i) - (NARROW ? 13 : 16)) + '" y="' + y + '" width="' + (NARROW ? 26 : 32) + '" height="' + Math.max(h, 1) +
         '" rx="4" fill="' + (d >= 0 ? PALETTE[1] : "#ff383c") + '"><title>' +
         esc(exams[i].exam_name + " " + (d >= 0 ? "+" : "") + fmt(d) + "pp") + "</title></rect>");
       if (exams.length <= 8) bars.push('<text x="' + X(i) + '" y="' + (d >= 0 ? y - 6 : y + h + 16) +
@@ -278,13 +285,14 @@
         SECONDARY + '">' + esc(t) + "</text>");
     });
     bars.push("</svg>");
-    return '<div class="chart-box">' + lineChart(
+    return chartCard(t.rate, '<div class="chart-box">' + lineChart(
       [{ name: t.rate, color: PALETTE[0], points: rates, area: true, labels: true }],
-      { height: 320, xLabels: exams.map(e => e.exam_name), yMin: 0, yMax: 105,
+      { height: 290, xLabels: exams.map(e => e.exam_name), yMin: 0, yMax: 105,
         yFormat: v => fmt(v, 0) + "%",
-        refLines: [{ y: 60, label: "60%", color: "#ff8d28" }], emptyText: t.empty }) + "</div>" +
-      '<div class="chart-box">' + bars.join("") + "</div>" +
-      legend([{ name: t.rate, color: PALETTE[0] }, { name: t.delta, color: PALETTE[1] }]);
+        refLines: [{ y: 60, label: "60%", color: "#ff8d28" }], emptyText: t.empty }) + "</div>",
+      [{ name: t.rate, color: PALETTE[0] }]) +
+      chartCard(t.delta, '<div class="chart-box">' + bars.join("") + "</div>",
+      [{ name: t.delta, color: PALETTE[1] }]);
   }
 
   function subjectTrends(result, t, subjects) {
@@ -309,23 +317,25 @@
             (rank == null ? "—" : Math.round(rank)) };
       });
       const rankValues = rankPts.map(p => p.y).filter(v => v != null);
-      const rankPanel = rankValues.length
-        ? '<div class="chart-box">' + lineChart(
-            [{ name: subject + " " + (t.rank || "排名"), color: PALETTE[9],
-               points: rankPts, labels: true, dashed: true }],
-            { height: 180, xLabels: exams.map(e => e.exam_name), invertY: true,
-              yMin: Math.max(1, Math.min.apply(null, rankValues) - 2),
-              yMax: Math.max.apply(null, rankValues) + 2,
-              yFormat: v => String(Math.round(v)), emptyText: t.empty }) + "</div>"
+      const color = PALETTE[si % PALETTE.length];
+      const rateCard = chartCard(subject + " · " + t.rate,
+        '<div class="chart-box">' +
+        lineChart([{ name: subject, color, points: pts, area: true, labels: true }],
+          { height: 260, xLabels: exams.map(e => e.exam_name), yMin: 0, yMax: 105,
+            yFormat: v => fmt(v, 0) + "%", emptyText: t.empty }) + "</div>",
+        [{ name: subject, color }]);
+      const rankCard = rankValues.length
+        ? chartCard(subject + " · " + (t.rank || "排名"),
+            '<div class="chart-box">' + lineChart(
+              [{ name: subject + " " + (t.rank || "排名"), color: PALETTE[9],
+                 points: rankPts, labels: true, dashed: true }],
+              { height: 260, xLabels: exams.map(e => e.exam_name), invertY: true,
+                yMin: Math.max(1, Math.min.apply(null, rankValues) - 2),
+                yMax: Math.max.apply(null, rankValues) + 2,
+                yFormat: v => String(Math.round(v)), emptyText: t.empty }) + "</div>",
+            [{ name: subject + " " + (t.rank || "排名"), color: PALETTE[9] }])
         : "";
-      return '<div class="section"><div class="section-head">' + esc(subject) +
-        ' · ' + esc(t.rate) +
-        (rankValues.length ? ' · ' + esc(t.rank || "排名") : "") +
-        '</div><div class="card"><div class="chart-box">' +
-        lineChart([{ name: subject, color: PALETTE[si % PALETTE.length], points: pts, area: true, labels: true }],
-          { height: 230, xLabels: exams.map(e => e.exam_name), yMin: 0, yMax: 105,
-            yFormat: v => fmt(v, 0) + "%", emptyText: t.empty }) + "</div>" +
-        rankPanel + "</div></div>";
+      return rateCard + rankCard;
     }).filter(Boolean);
     return blocks.length ? blocks.join("") : emptyBox(t.empty);
   }
@@ -333,39 +343,43 @@
   function profileChart(result, t) {
     const summary = result.subject_summary || [];
     if (!summary.length) return emptyBox(t.empty);
-    const W = CW, rowH = NARROW ? 64 : 52, H = summary.length * rowH + (NARROW ? 76 : 70), L = NARROW ? 96 : 110, R = NARROW ? 236 : 190, T = NARROW ? 32 : 30;
-    const iw = W - L - R;
-    const X = v => L + (Math.max(0, Math.min(100, v)) / 100) * iw;
-    let out = ['<svg viewBox="0 0 ' + W + " " + H + '" role="img">'];
-    [0, 25, 50, 75, 100].forEach(v => {
-      out.push('<line x1="' + X(v) + '" x2="' + X(v) + '" y1="' + (T - 8) + '" y2="' + (H - 34) +
-        '" stroke="' + GRID + '"/>');
-      out.push('<text x="' + X(v) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="' + FS + '" fill="' +
-        SECONDARY + '">' + v + "%</text>");
-    });
-    summary.forEach((s, i) => {
-      const y = T + i * rowH;
+    /* 每科一张小卡片两列并排：均值带 + 均值刻度，数值在卡内 */
+    return summary.map((s, i) => {
       const mean = num(s.avg_rate);
       const std = num(s.volatility) || 0;
       const color = PALETTE[i % PALETTE.length];
-      out.push('<text x="' + (L - 12) + '" y="' + (y + 20) + '" text-anchor="end" font-size="' + (FS + 1) + '" ' +
-        'font-weight="600" fill="' + INK + '">' + esc(s.subject) + "</text>");
-      out.push('<rect x="' + L + '" y="' + (y + 6) + '" width="' + iw + '" height="14" rx="7" fill="rgba(120,120,128,0.14)"/>');
+      const W = CW, H = NARROW ? 122 : 150, L = 18, R = 18, T = 26;
+      const iw = W - L - R;
+      const X = v => L + (Math.max(0, Math.min(100, v)) / 100) * iw;
+      let out = ['<svg viewBox="0 0 ' + W + " " + H + '" role="img">'];
+      [0, 50, 100].forEach(v => {
+        out.push('<line x1="' + X(v) + '" x2="' + X(v) + '" y1="' + (T - 8) +
+          '" y2="' + (H - 44) + '" stroke="' + GRID + '"/>');
+        out.push('<text x="' + X(v) + '" y="' + (H - 16) + '" text-anchor="middle" font-size="' +
+          FS + '" fill="' + SECONDARY + '">' + v + "%</text>");
+      });
+      out.push('<rect x="' + L + '" y="' + T + '" width="' + iw +
+        '" height="18" rx="9" fill="rgba(120,120,128,0.14)"/>');
       if (mean != null) {
         const lo = Math.max(0, mean - std), hi = Math.min(100, mean + std);
-        out.push('<rect x="' + X(lo) + '" y="' + (y + 6) + '" width="' + Math.max(X(hi) - X(lo), 2) +
-          '" height="14" rx="7" fill="' + color + '" opacity="0.35"><title>' +
-          esc(s.subject + " " + t.mean + " " + fmt(mean) + "% ± " + fmt(std) + "pp") + "</title></rect>");
-        out.push('<rect x="' + (X(mean) - 2) + '" y="' + (y + 2) + '" width="4" height="22" rx="2" fill="' + color + '"/>');
-        out.push('<text x="' + (W - R + 14) + '" y="' + (y + 20) + '" font-size="' + FS + '" fill="' + SECONDARY + '">' +
-          esc(t.mean + " " + fmt(mean) + "% · " + t.volatility + " " + fmt(std) + "pp") + "</text>");
+        out.push('<rect class="chart-hit" data-note="' +
+          esc(s.subject + " " + t.mean + " " + fmt(mean) + "% ± " + fmt(std) + "pp") +
+          '" x="' + X(lo) + '" y="' + T + '" width="' + Math.max(X(hi) - X(lo), 3) +
+          '" height="18" rx="9" fill="' + color + '" opacity="0.35"><title>' +
+          esc(s.subject + " " + t.mean + " " + fmt(mean) + "% ± " + fmt(std) + "pp") +
+          "</title></rect>");
+        out.push('<rect x="' + (X(mean) - 2.5) + '" y="' + (T - 5) +
+          '" width="5" height="28" rx="2.5" fill="' + color + '"/>');
+        out.push('<text x="' + (W / 2) + '" y="' + (T + 50) + '" text-anchor="middle" font-size="' +
+          FS + '" fill="' + SECONDARY + '">' +
+          esc(t.mean + " " + fmt(mean) + "% · " + t.volatility + " " + fmt(std) + "pp") +
+          "</text>");
       }
-    });
-    out.push("</svg>");
-    return '<div class="chart-box">' + out.join("") + "</div>" +
-      legend(summary.map((s, i) => ({ name: s.subject, color: PALETTE[i % PALETTE.length] })));
+      out.push("</svg>");
+      return chartCard(s.subject, '<div class="chart-box">' + out.join("") + "</div>",
+        [{ name: s.subject, color }]);
+    }).join("");
   }
-
 
   function radarChart(result, t, subjects, examId, mode) {
     const exams = result.exams || [];
@@ -509,7 +523,7 @@
     const series = scaledSubjects.map((subject, si) => ({
       name: subject + " " + t.gain,
       color: PALETTE[si % PALETTE.length],
-      labels: true,
+      labels: si === 0,
       points: shownExams.map((e, i) => {
         const s = byExamSubject[e.exam_id + "|" + subject];
         const gain = s && s.raw_score != null ? num(s.score) - num(s.raw_score) : null;
@@ -518,11 +532,11 @@
             ? fmt(s.raw_score) + " → " + fmt(s.score) : "—") };
       }),
     }));
-    return '<div class="chart-box">' + lineChart(series, {
-      height: 360, xLabels: shownExams.map(e => e.exam_name),
+    return chartCard(t.gain, '<div class="chart-box">' + lineChart(series, {
+      height: 290, xLabels: shownExams.map(e => e.exam_name),
       refLines: [{ y: 0, label: "0", color: SECONDARY }],
       yFormat: v => fmt(v, 0), emptyText: t.noScaling,
-    }) + "</div>" + legend(series.map(s => ({ name: s.name, color: s.color })));
+    }) + "</div>", series.map(s => ({ name: s.name, color: s.color })));
   }
 
   window.ScoreCharts = {
