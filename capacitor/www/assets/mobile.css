@@ -588,3 +588,40 @@ body.si-onboarding #content {
   transform: translate(-50%, calc(-100% - 14px));
 }
 .chart-hit { cursor: pointer; }
+
+/* ---- v3.2.5 图表密度：分析页一屏多个图表 ----
+   雷达图（排名/分数）恢复电脑版双列并排，不再单列各占近一屏；
+   摘要三项并排；区块间距收紧。图表种类/数据/图例不变，只改尺寸排布。 */
+.radar-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+}
+.radar-panel { min-width: 0; }
+.radar-panel-title {
+  font-size: 13px; line-height: 18px; padding-top: 2px;
+}
+.radar-panel .chart-box { padding: 0; }
+.radar-panel .chart-box svg { width: 100%; height: auto; display: block; }
+.radar-panel .legend {
+  font-size: 11px; line-height: 16px; gap: 10px; padding: 2px 0 0;
+  justify-content: center; flex-wrap: nowrap; white-space: nowrap;
+}
+.radar-panel .legend .sw { width: 8px; height: 8px; margin-right: 3px; }
+/* 摘要三项并排（得分率/年排/班排），不再纵向堆满一屏 */
+.summary-grid { grid-template-columns: repeat(3, 1fr); }
+.summary-grid .metric { padding: 2px 10px; }
+.summary-grid .metric:first-child { padding-left: 0; }
+.summary-grid .metric + .metric {
+  border-left: 0.5px solid var(--hairline-soft);
+  border-top: 0; padding-left: 10px;
+}
+.summary-grid .metric .value { font-size: 21px; line-height: 27px; }
+.summary-grid .metric .label { font-size: 11px; line-height: 15px; }
+.summary-grid .metric .hint { font-size: 11px; line-height: 15px; }
+/* 图表区块更紧凑：一屏能看到多个图表 */
+.section { margin-bottom: 14px; }
+.chart-box { padding: 6px 2px 0; }
+.chart-box svg { max-height: 320px; }
+.chart-title { font-size: 13px; line-height: 18px; padding: 6px 4px 0; }
+.legend { font-size: 12px; padding: 6px 4px 0; }

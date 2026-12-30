@@ -8,12 +8,13 @@
     "#6159f5", "#00c3d0", "#ff383c", "#00c8b3", "#8e8e93"];
   const INK = "#1d1d1f", SECONDARY = "#6e6e73", GRID = "rgba(60,60,67,0.12)";
   /* 手机版 UI 适配：窄屏时按手机宽度重新排图表几何（更窄的画布、
-     更高的图、更大的字），避免桌面 1120 宽的图缩到手机上被压成细条。
+     更大的字），避免桌面 1120 宽的图缩到手机上被压成细条；
+     高度只略高于桌面比例，一屏能并列看多个图表，不再一个图占一屏。
      数据与计算口径不变；宽屏保持电脑版原样。 */
   const NARROW = typeof window !== "undefined" && window.innerWidth < 640;
   const FS = NARROW ? 21 : 12;
   const CW = NARROW ? 620 : 1120;
-  const chH = h => NARROW ? Math.round(h * 1.6) : h;
+  const chH = h => NARROW ? Math.round(h * 1.02) : h;
 
   function esc(v) {
     return String(v == null ? "" : v)
@@ -332,7 +333,7 @@
   function profileChart(result, t) {
     const summary = result.subject_summary || [];
     if (!summary.length) return emptyBox(t.empty);
-    const W = CW, rowH = NARROW ? 84 : 52, H = summary.length * rowH + (NARROW ? 96 : 70), L = NARROW ? 96 : 110, R = NARROW ? 236 : 190, T = NARROW ? 40 : 30;
+    const W = CW, rowH = NARROW ? 64 : 52, H = summary.length * rowH + (NARROW ? 76 : 70), L = NARROW ? 96 : 110, R = NARROW ? 236 : 190, T = NARROW ? 32 : 30;
     const iw = W - L - R;
     const X = v => L + (Math.max(0, Math.min(100, v)) / 100) * iw;
     let out = ['<svg viewBox="0 0 ' + W + " " + H + '" role="img">'];
@@ -418,7 +419,8 @@
       };
     });
     const hasUsual = axes.filter(a => a.usual != null).length >= 3;
-    const W = 560, H = 540, cx = W / 2, cy = 258, R = 168;
+    const W = NARROW ? 430 : 560, H = NARROW ? 408 : 540,
+      cx = W / 2, cy = NARROW ? 200 : 258, R = NARROW ? 138 : 168;
     const point = (i, value) => {
       const angle = -Math.PI / 2 + i * Math.PI * 2 / axes.length;
       const r = R * Math.max(0, Math.min(100, value)) / 100;
@@ -436,7 +438,7 @@
     });
     axes.forEach((axis, i) => {
       const outer = point(i, 100);
-      const label = point(i, 119);
+      const label = point(i, NARROW ? 122 : 119);
       const anchor = Math.abs(label[0] - cx) < 24 ? "middle"
         : (label[0] > cx ? "start" : "end");
       out.push('<line x1="' + cx + '" y1="' + cy + '" x2="' + outer[0].toFixed(1) +
@@ -449,7 +451,7 @@
       const present = axes.map((a, i) => ({ a, i })).filter(x => x.a.usual != null);
       if (present.length === axes.length) {
         out.push('<path d="' + polygon(axes.map(a => a.usual)) +
-          '" fill="none" stroke="#ff8d28" stroke-width="2.5" ' +
+          '" fill="none" stroke="#ff8d28" stroke-width="' + (NARROW ? 4 : 2.5) + '" ' +
           'stroke-linejoin="round"/>');
       } else {
         for (let k = 0; k < axes.length; k++) {
@@ -458,19 +460,19 @@
           const p1 = point(k, a.usual), p2 = point((k + 1) % axes.length, b.usual);
           out.push('<line x1="' + p1[0].toFixed(1) + '" y1="' + p1[1].toFixed(1) +
             '" x2="' + p2[0].toFixed(1) + '" y2="' + p2[1].toFixed(1) +
-            '" stroke="#ff8d28" stroke-width="2.5" stroke-linecap="round"/>');
+            '" stroke="#ff8d28" stroke-width="' + (NARROW ? 4 : 2.5) + '" stroke-linecap="round"/>');
         }
       }
       present.forEach(({ a, i }) => {
         const p = point(i, a.usual);
         out.push('<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) +
-          '" r="4.5" fill="#fff" stroke="#ff8d28" stroke-width="2.5"><title>' +
+          '" r="4.5" fill="#fff" stroke="#ff8d28" stroke-width="' + (NARROW ? 4 : 2.5) + '"><title>' +
           esc(a.subject + " " + t.usual + " " + fmt(a.usual) + "%" +
             (a.priorCount ? " (" + a.priorCount + ")" : "")) + "</title></circle>");
       });
     }
     out.push('<path d="' + polygon(axes.map(a => a.current)) +
-      '" fill="none" stroke="#0088ff" stroke-width="3" ' +
+      '" fill="none" stroke="#0088ff" stroke-width="' + (NARROW ? 4.5 : 3) + '" ' +
       'stroke-linejoin="round"/>');
     axes.forEach((axis, i) => {
       const p = point(i, axis.current);
