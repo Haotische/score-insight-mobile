@@ -65,17 +65,24 @@ def main():
     g = re.sub(r"versionCode \d+", f"versionCode {VERSION_CODE}", g)
     g = re.sub(r'versionName "[^"]*"', f'versionName "{VERSION_NAME}"', g)
     if "signingConfigs" not in g:
+        header = """def siKeystorePath = findProperty("siKeystorePath") ?: System.getenv("ANDROID_KEYSTORE_PATH")
+def siKeystorePassword = findProperty("siKeystorePassword") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+def siKeyAlias = findProperty("siKeyAlias") ?: System.getenv("ANDROID_KEY_ALIAS")
+def siKeyPassword = findProperty("siKeyPassword") ?: System.getenv("ANDROID_KEY_PASSWORD")
+
+"""
         signing = """
     signingConfigs {
         release {
-            storeFile file(findProperty("siKeystorePath") ?: System.getenv("ANDROID_KEYSTORE_PATH"))
-            storePassword findProperty("siKeystorePassword") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            keyAlias findProperty("siKeyAlias") ?: System.getenv("ANDROID_KEY_ALIAS")
-            keyPassword findProperty("siKeyPassword") ?: System.getenv("ANDROID_KEY_PASSWORD")
+            storeFile file(siKeystorePath)
+            storePassword siKeystorePassword
+            keyAlias siKeyAlias
+            keyPassword siKeyPassword
             storeType "PKCS12"
         }
     }
 """
+        g = header + g
         g = g.replace("    buildTypes {", signing + "    buildTypes {", 1)
         g = g.replace("        release {",
                       "        release {\n            signingConfig signingConfigs.release",
